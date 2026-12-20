@@ -1,0 +1,225 @@
+{
+  "schema_version": "1.1",
+  "run": {
+    "id": "sk-20261220T211725Z-2cc0a1",
+    "started_at": "2026-12-20T21:17:25Z",
+    "finished_at": "2026-12-20T21:17:25Z",
+    "duration_ms": 558,
+    "result": "pass",
+    "exit_code": 0,
+    "completeness": "verified",
+    "failure_reasons": []
+  },
+  "environment": {
+    "tool_version": "0.1.0",
+    "go_version": "go1.26.6",
+    "os": "linux",
+    "arch": "amd64",
+    "cpus": 1,
+    "memory_bytes": 2089766912,
+    "pg_client_version": "pg_restore (PostgreSQL) 14.25 (Ubuntu 14.25-0ubuntu0.22.04.2)",
+    "pg_restore_path": "/usr/bin/pg_restore"
+  },
+  "manifest": {
+    "path": "/tmp/reports/example-manifest.json",
+    "captured_at": "2026-12-20T21:17:25Z",
+    "source_version": "14.25 (Ubuntu 14.25-0ubuntu0.22.04.2)",
+    "database": "sk_src",
+    "tables": 5,
+    "rows_total": 18530,
+    "has_digests": true
+  },
+  "dump": {
+    "path": "test/fixtures/good.dump",
+    "size_bytes": 91202,
+    "sha256": "04b357e11412ca1bad10b488c342e20f5b5fae63c813ecd30da334a3642a18e3",
+    "format": "custom",
+    "compression": "gzip",
+    "dumped_from_version": "14.25 (Ubuntu 14.25-0ubuntu0.22.04.2)",
+    "dumped_by_version": "14.25 (Ubuntu 14.25-0ubuntu0.22.04.2)",
+    "dump_date": "2026-12-20 23:17:06 EET",
+    "archive_version": "1.14.0",
+    "toc": {
+      "entries_total": 39,
+      "tables": 5,
+      "sequences": 3,
+      "extensions": [
+        "pgcrypto"
+      ],
+      "schemas": [
+        "reporting"
+      ],
+      "large_objects": 0,
+      "functions": 0,
+      "indexes": 2
+    },
+    "expected_source": "manifest",
+    "expected": {
+      "tables": 5,
+      "rows_by_table": {
+        "public.audit": 300,
+        "public.order_items": 12000,
+        "public.orders": 5000,
+        "public.users": 1200,
+        "reporting.daily_totals": 30
+      },
+      "rows_total": 18530
+    }
+  },
+  "target": {
+    "engine": "local",
+    "host": "127.0.0.1",
+    "port": 55432,
+    "database": "sparekeydb_6626bacd",
+    "server_version": "14.25 (Ubuntu 14.25-0ubuntu0.22.04.2)",
+    "startup_ms": 53,
+    "kept": false
+  },
+  "restore": {
+    "started_at": "2026-12-20T21:17:25Z",
+    "duration_ms": 50,
+    "command": [
+      "pg_restore",
+      "-d",
+      "postgres://postgres@127.0.0.1:55432/sparekeydb_6626bacd",
+      "--no-owner",
+      "--no-acl",
+      "test/fixtures/good.dump"
+    ],
+    "exit_code": 0,
+    "status": "clean",
+    "jobs": 1,
+    "stderr_bytes": 0,
+    "errors_total": 0,
+    "errors_ignored": 0,
+    "warnings_total": 0,
+    "errors": []
+  },
+  "verification": {
+    "started_at": "2026-12-20T21:17:25Z",
+    "duration_ms": 321,
+    "summary": {
+      "pass": 8,
+      "warn": 1,
+      "fail": 0,
+      "skip": 0,
+      "total": 9
+    },
+    "checks": [
+      {
+        "id": "verify.connect",
+        "title": "The restored database accepts queries",
+        "status": "pass",
+        "expected": "SELECT 1",
+        "actual": "1",
+        "detail": "",
+        "items": [],
+        "duration_ms": 21
+      },
+      {
+        "id": "verify.version",
+        "title": "Dump version is compatible with the restore server",
+        "status": "pass",
+        "expected": "dump 14.25 \u003c= server 14.25",
+        "actual": "dump 14.25, server 14.25",
+        "detail": "same major version",
+        "items": [],
+        "duration_ms": 19
+      },
+      {
+        "id": "verify.tables",
+        "title": "Every table the source had exists after restore",
+        "status": "pass",
+        "expected": 5,
+        "actual": 5,
+        "unit": "tables",
+        "detail": "all 5 tables from the source are present",
+        "items": [],
+        "duration_ms": 21
+      },
+      {
+        "id": "verify.rowcounts",
+        "title": "Row counts match the source",
+        "status": "pass",
+        "expected": 18530,
+        "actual": 18530,
+        "unit": "rows",
+        "detail": "all 5 tables match the source row for row (18530 rows)",
+        "items": [],
+        "duration_ms": 23
+      },
+      {
+        "id": "verify.sequences",
+        "title": "Sequence positions match the source",
+        "status": "pass",
+        "expected": 3,
+        "actual": 3,
+        "unit": "sequences",
+        "detail": "all 3 sequence positions match the source",
+        "items": [],
+        "duration_ms": 22
+      },
+      {
+        "id": "verify.extensions",
+        "title": "Every extension the source had is installed",
+        "status": "pass",
+        "expected": [
+          "pgcrypto",
+          "plpgsql"
+        ],
+        "actual": [
+          "pgcrypto",
+          "plpgsql"
+        ],
+        "detail": "2 extensions from the source are installed",
+        "items": [],
+        "duration_ms": 19
+      },
+      {
+        "id": "verify.checksums",
+        "title": "Table data matches the source",
+        "status": "pass",
+        "expected": "sha256 of sorted COPY rows",
+        "actual": "5 of 5 tables match",
+        "detail": "5 tables match the source byte for byte",
+        "items": [],
+        "duration_ms": 109
+      },
+      {
+        "id": "verify.constraints",
+        "title": "Constraints and indexes are valid after restore",
+        "status": "pass",
+        "expected": "0 invalid, 2 indexes and 8 constraints present",
+        "actual": "0 invalid indexes, 0 unvalidated constraints, 0 missing",
+        "detail": "every index and constraint is valid",
+        "items": [],
+        "duration_ms": 61
+      },
+      {
+        "id": "verify.completeness",
+        "title": "The dump held everything the source database had",
+        "status": "warn",
+        "expected": "manifest captured 2026-12-20T21:17:25Z",
+        "actual": "5 tables, 18530 rows, 3 sequences",
+        "detail": "the manifest was captured after the dump was taken, so its counts may include rows the dump cannot have",
+        "items": [],
+        "duration_ms": 0
+      }
+    ]
+  },
+  "timing": {
+    "restore_ms": 50,
+    "verify_ms": 321,
+    "total_ms": 558,
+    "note": "restore_ms covers the restore process alone; verify_ms covers every check after it"
+  },
+  "artifacts": {
+    "json": "docs/examples/pass.json",
+    "html": "docs/examples/pass.html"
+  },
+  "notes": [
+    "completeness was checked against a manifest captured at 2026-12-20T21:17:25Z",
+    "ownership and ACLs were not restored (--no-owner --no-acl); pass --preserve-owner to include them",
+    "checksums compare 5 tables against the manifest's digests"
+  ]
+}

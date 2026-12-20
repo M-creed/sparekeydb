@@ -1,0 +1,114 @@
+#!/usr/bin/env bash
+# A stand-in for the docker CLI, used only by the tests in this repo.
+#
+# It exists so the docker code path (container start, readiness, exec, cleanup)
+# can be exercised on a machine with no Docker daemon. It maps /dump inside the
+# pretend container to the directory that was mounted, and points the postgres
+# client tools at a real local server through the standard PG* variables.
+#
+# It is not a Docker emulator and proves nothing about real Docker behaviour.
+set -u
+
+STATE="${FAKE_DOCKER_STATE:-/tmp/fake-docker}"
+PGHOST_DEFAULT="${FAKE_PG_HOST:-127.0.0.1}"
+PGPORT_DEFAULT="${FAKE_PG_PORT:-55432}"
+mkdir -p "$STATE"
+
+cmd="${1:-}"
+shift || true
+
+case "$cmd" in
+  version)
+    echo "24.0.0-fake"
+    exit 0
+    ;;
+  image)
+    echo "sha256:1111111111111111111111111111111111111111111111111111111111111111"
+    exit 0
+    ;;
+  run)
+    if [ "${FAKE_DOCKER_FAIL:-}" = "run" ]; then
+      # docker prints the container id on stdout and the reason on stderr, and
+      # the container exists even though the call failed.
+      echo "abc123containerid"
+      echo 'docker: Error response from daemon: Conflict. The container name "/sparekeydb-test" is already in use.' >&2
+      exit 125
+    fi
+    name=""
+    mount=""
+    while [ $# -gt 0 ]; do
+      case "$1" in
+        --name) name="$2"; shift 2 ;;
+        -v) mount="$2"; shift 2 ;;
+        -e|--label) shift 2 ;;
+        *) shift ;;
+      esac
+    done
+    host="${mount%%:*}"
+    [ -n "$name" ] && printf '%s\n' "$host" > "$STATE/$name.mount"
+    # a real container starts with an empty server, so clear the scratch
+    # database this stand-in shares with the host
+    PGHOST="$PGHOST_DEFAULT" PGPORT="$PGPORT_DEFAULT" PGUSER="${FAKE_PG_USER:-postgres}" \
+      dropdb --if-exists sparekeydb >/dev/null 2>&1 || true
+    echo "deadbeefcafe"
+    exit 0
+    ;;
+  exec)
+    name="${1:-}"
+    shift || true
+    host=""
+    [ -n "$name" ] && [ -f "$STATE/$name.mount" ] && host="$(cat "$STATE/$name.mount")"
+    args=()
+    for a in "$@"; do
+      case "$a" in
+        /dump/*) a="$host/${a#/dump/}" ;;
+      esac
+      args+=("$a")
+    done
+    export PGHOST="$PGHOST_DEFAULT" PGPORT="$PGPORT_DEFAULT" PGUSER="${FAKE_PG_USER:-postgres}"
+    exec "${args[@]}"
+    ;;
+  ps)
+    if [ "${FAKE_DOCKER_FAIL:-}" = "run" ]; then
+      echo "abc123containerid"
+    fi
+    exit 0
+    ;;
+  rm)
+    for a in "$@"; do
+      case "$a" in -*) continue ;; esac
+      rm -f "$STATE/$a.mount"
+      printf '%s\n' "$a" >> "$STATE/removed.log"
+    done
+    exit 0
+    ;;
+  inspect)
+    # FAKE_DOCKER_FAIL=exit models a container that dies during startup, which
+    # is the shape of the readiness race this stand-in cannot reproduce on its own.
+    if [ "${FAKE_DOCKER_FAIL:-}" = "exit" ]; then
+      echo "false"
+      exit 0
+    fi
+    echo "true"
+    exit 0
+    ;;
+  logs)
+    if [ "${FAKE_DOCKER_FAIL:-}" = "exit" ]; then
+      echo "LOG:  database system is ready to accept connections"
+      echo "FATAL:  the database system is shutting down"
+      exit 0
+    fi
+    # The official postgres image prints the initdb server's readiness, then the
+    # entrypoint's own announcement, then the real server's readiness. The drill
+    # waits for the announcement, so the stand-in has to print one.
+    cat <<'LOG'
+LOG:  database system is ready to accept connections
+PostgreSQL init process complete; ready for start up.
+
+LOG:  starting PostgreSQL 16.0
+LOG:  database system is ready to accept connections
+LOG
+    exit 0
+    ;;
+esac
+exit 0

@@ -1,0 +1,98 @@
+name: release
+
+# Builds SpareKeyDB for linux, darwin and windows on amd64 and arm64, then
+# attaches the binaries and a SHA256SUMS file to a GitHub release.
+#
+# Runs only when a tag is pushed (or when dispatched by hand with an existing
+# tag). A push to main does nothing.
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Existing tag to build and release, for example v0.1.0'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+env:
+  TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        goos: [linux, darwin, windows]
+        goarch: [amd64, arm64]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: check the tag matches the version in the source
+        run: |
+          set -euo pipefail
+          src=$(sed -n 's/^const ToolVersion = "\(.*\)"$/\1/p' internal/core/drill.go)
+          want="${TAG#v}"
+          echo "tag: $TAG, source ToolVersion: $src"
+          if [ "$src" != "$want" ]; then
+            echo "::error::tag $TAG does not match internal/core/drill.go ToolVersion $src; bump the constant or tag the right version"
+            exit 1
+          fi
+
+      - name: build
+        env:
+          GOOS: ${{ matrix.goos }}
+          GOARCH: ${{ matrix.goarch }}
+          CGO_ENABLED: '0'
+        run: |
+          set -euo pipefail
+          ext=""
+          if [ "$GOOS" = "windows" ]; then ext=".exe"; fi
+          out="sparekeydb_${TAG}_${GOOS}_${GOARCH}${ext}"
+          go build -trimpath -buildvcs=true -o "dist/$out" .
+          ls -l dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sparekeydb-${{ matrix.goos }}-${{ matrix.goarch }}
+          path: dist/*
+          if-no-files-found: error
+
+  release:
+    needs: build
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: checksums
+        run: |
+          set -euo pipefail
+          cd dist
+          sha256sum sparekeydb_* > SHA256SUMS
+          cat SHA256SUMS
+
+      - name: publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release create "$TAG" dist/* \
+            --repo "${{ github.repository }}" \
+            --title "SpareKeyDB $TAG" \
+            --verify-tag \
+            --notes "SpareKeyDB $TAG
+
+          Binaries are static, built from the tagged source with Go on ubuntu-24.04.
+          Verify a download with: sha256sum -c SHA256SUMS"

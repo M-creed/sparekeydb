@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SpareKeyDB report sk-20261220T211728Z-38eb64</title>
+<style>
+:root{
+  --ink:#16181d; --muted:#5f6672; --line:#e2e5ea; --bg:#ffffff; --panel:#f7f8fa;
+  --pass:#1a7f45; --pass-bg:#e6f4ec; --fail:#b42318; --fail-bg:#fdecea;
+  --warn:#8a5300; --warn-bg:#fdf3e0; --skip:#5f6672; --skip-bg:#eef0f3;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+.wrap{max-width:1040px;margin:0 auto;padding:28px 20px 64px}
+code,.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px}
+h1{font-size:19px;margin:0 0 2px;letter-spacing:-.01em}
+h2{font-size:14px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:34px 0 10px}
+.banner{border-radius:10px;padding:18px 20px;margin-bottom:6px;border:1px solid var(--line)}
+.banner .verdict{font-size:13px;font-weight:700;letter-spacing:.08em;display:inline-block;padding:3px 10px;border-radius:999px;margin-bottom:10px}
+.banner .headline{font-size:19px;font-weight:600;margin:0 0 4px;line-height:1.35}
+.banner .sub{color:var(--muted);font-size:13.5px}
+.banner.pass{background:var(--pass-bg);border-color:#bfe3cd}
+.banner.pass .verdict{background:var(--pass);color:#fff}
+.banner.fail{background:var(--fail-bg);border-color:#f6c9c3}
+.banner.fail .verdict{background:var(--fail);color:#fff}
+.banner.error{background:var(--warn-bg);border-color:#f0dcb4}
+.banner.unverified{background:#f4f6f9;border-color:#d5dae2}
+.banner.unverified .verdict{background:#3b4453;color:#fff}
+.banner.error .verdict{background:var(--warn);color:#fff}
+.reasons{margin:14px 0 0}
+.reason{border:1px solid var(--line);border-left:3px solid var(--fail);border-radius:6px;padding:10px 12px;margin-bottom:8px;background:#fff}
+.reason.error{border-left-color:var(--warn)}
+.reason .code{font-family:ui-monospace,monospace;font-size:12px;color:var(--muted)}
+.reason .msg{font-weight:600;margin:2px 0}
+.reason .detail{font-size:13px;color:var(--muted);white-space:pre-wrap}
+.reason.warn{border-left-color:#c8a94a;background:#fffdf5}
+.timing{display:flex;gap:14px;flex-wrap:wrap}
+.tcard{flex:1 1 200px;border:1px solid var(--line);border-radius:8px;padding:14px 16px;background:var(--panel)}
+.tcard .n{font-size:26px;font-weight:650;letter-spacing:-.02em}
+.tcard .l{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.tcard.primary{background:#fff;border-color:#cfd5de;box-shadow:inset 0 3px 0 var(--ink)}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th{text-align:left;font-weight:600;color:var(--muted);font-size:11.5px;text-transform:uppercase;letter-spacing:.06em;padding:8px 10px;border-bottom:1px solid var(--line)}
+td{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+tr:last-child td{border-bottom:none}
+.grid{display:grid;grid-template-columns:190px 1fr;gap:0;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.grid .k{padding:9px 12px;background:var(--panel);color:var(--muted);font-size:12.5px;border-bottom:1px solid var(--line)}
+.grid .v{padding:9px 12px;border-bottom:1px solid var(--line);word-break:break-word}
+.grid .k:last-of-type,.grid .v:last-of-type{border-bottom:none}
+.chip{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.05em;padding:2px 8px;border-radius:999px;text-transform:uppercase}
+.st-pass{background:var(--pass-bg);color:var(--pass)}
+.st-fail{background:var(--fail-bg);color:var(--fail)}
+.st-warn{background:var(--warn-bg);color:var(--warn)}
+.st-skip{background:var(--skip-bg);color:var(--skip)}
+details summary{cursor:pointer;color:var(--muted);font-size:12.5px;margin-top:6px}
+.inner{margin-top:8px;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.muted{color:var(--muted)}
+.foot{margin-top:40px;padding-top:14px;border-top:1px solid var(--line);font-size:12.5px;color:var(--muted)}
+.foot .cmd{font-family:ui-monospace,monospace;font-size:12px;background:var(--panel);padding:8px 10px;border-radius:6px;margin-top:8px;white-space:pre-wrap;word-break:break-all}
+.err-ignored{opacity:.55}
+.notes{margin:8px 0 0;padding-left:18px;font-size:13px;color:var(--muted)}
+@media print{.banner{-webkit-print-color-adjust:exact;print-color-adjust:exact}details{display:block}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="banner error">
+    <div class="verdict">COULD NOT RUN</div>
+    <p class="headline">the restore target could not be started</p>
+    <div class="sub">the drill stopped before the restore finished, so nothing was verified</div>
+    
+  </div>
+
+  
+  <h2>Why</h2>
+  <div class="reasons">
+    
+    <div class="reason error">
+      <div class="code">environment.docker_unavailable &middot; target.start</div>
+      <div class="msg">the restore target could not be started</div>
+      <div class="detail">docker daemon is not reachable: exec: &#34;docker&#34;: executable file not found in $PATH</div>
+    </div>
+    
+  </div>
+  
+
+  <h2>Timing</h2>
+  <div class="timing">
+    <div class="tcard primary"><div class="n">0 ms</div><div class="l">restore</div><div class="muted" style="font-size:12px">pg_restore, on its own</div></div>
+    <div class="tcard"><div class="n">0 ms</div><div class="l">verification</div><div class="muted" style="font-size:12px">all checks, after the restore</div></div>
+    <div class="tcard"><div class="n">1 ms</div><div class="l">total</div><div class="muted" style="font-size:12px">target startup 0 ms</div></div>
+  </div>
+
+  <h2>The dump</h2>
+  <div class="grid">
+    <div class="k">file</div><div class="v mono">test/fixtures/good.dump</div>
+    <div class="k">size</div><div class="v">89.1 KB</div>
+    <div class="k">sha256</div><div class="v mono" title="04b357e11412ca1bad10b488c342e20f5b5fae63c813ecd30da334a3642a18e3">04b357e11412ca1b...</div>
+    <div class="k">format</div><div class="v">custom</div>
+    
+    <div class="k">contents</div><div class="v muted">not read: the drill stopped before the dump was inspected</div>
+    
+    <div class="k">compared against</div><div class="v"><span class="muted">not compared: the drill stopped before verification</span></div>
+    <div class="k">should land</div><div class="v">not known: the drill stopped before the dump was inspected</div>
+    <div class="k">restored into</div><div class="v">not started</div>
+  </div>
+
+  <h2>Checks</h2>
+  <table>
+    <thead><tr><th style="width:90px">status</th><th>check</th><th style="width:130px">expected</th><th style="width:130px">actual</th><th style="width:70px">time</th></tr></thead>
+    <tbody>
+    
+      <tr>
+        <td><span class="chip st-skip">skip</span></td>
+        <td><div>The restored database accepts queries</div><div class="muted" style="font-size:12.5px">the drill stopped before verification: the restore target could not be started</div>
+          
+        </td>
+        <td class="mono">-</td>
+        <td class="mono">not run</td>
+        <td class="mono">0 ms</td>
+      </tr>
+    
+      <tr>
+        <td><span class="chip st-skip">skip</span></td>
+        <td><div>Dump version is compatible with the restore server</div><div class="muted" style="font-size:12.5px">the drill stopped before verification: the restore target could not be started</div>
+          
+        </td>
+        <td class="mono">-</td>
+        <td class="mono">not run</td>
+        <td class="mono">0 ms</td>
+      </tr>
+    
+      <tr>
+        <td><span class="chip st-skip">skip</span></td>
+        <td><div>Every table in the dump exists after restore</div><div class="muted" style="font-size:12.5px">the drill stopped before verification: the restore target could not be started</div>
+          
+        </td>
+        <td class="mono">-</td>
+        <td class="mono">not run</td>
+        <td class="mono">0 ms</td>
+      </tr>
+    
+      <tr>
+        <td><span class="chip st-skip">skip</span></td>
+        <td><div>Row counts match the dump</div><div class="muted" style="font-size:12.5px">the drill stopped before verification: the restore target could not be started</div>
+          
+        </td>
+        <td class="mono">-</td>
+        <td class="mono">not run</td>
+        <td class="mono">0 ms</td>
+      </tr>
+    
+      <tr>
+        <td><span class="chip st-skip">skip</span></td>
+        <td><div>Sequence positions match the dump</div><div class="muted" style="font-size:12.5px">the drill stopped before verification: the restore target could not be started</div>
+          
+        </td>
+        <td class="mono">-</td>
+        <td class="mono">not run</td>
+        <td class="mono">0 ms</td>
+      </tr>
+    
+      <tr>
+        <td><span class="chip st-skip">skip</span></td>
+        <td><div>Every extension in the dump is installed</div><div class="muted" style="font-size:12.5px">the drill stopped before verification: the restore target could not be started</div>
+          
+        </td>
+        <td class="mono">-</td>
+        <td class="mono">not run</td>
+        <td class="mono">0 ms</td>
+      </tr>
+    
+      <tr>
+        <td><span class="chip st-skip">skip</span></td>
+        <td><div>Table data matches the dump</div><div class="muted" style="font-size:12.5px">the drill stopped before verification: the restore target could not be started</div>
+          
+        </td>
+        <td class="mono">-</td>
+        <td class="mono">not run</td>
+        <td class="mono">0 ms</td>
+      </tr>
+    
+      <tr>
+        <td><span class="chip st-skip">skip</span></td>
+        <td><div>Constraints and indexes are valid after restore</div><div class="muted" style="font-size:12.5px">the drill stopped before verification: the restore target could not be started</div>
+          
+        </td>
+        <td class="mono">-</td>
+        <td class="mono">not run</td>
+        <td class="mono">0 ms</td>
+      </tr>
+    
+      <tr>
+        <td><span class="chip st-skip">skip</span></td>
+        <td><div>The dump held everything the source database had</div><div class="muted" style="font-size:12.5px">the drill stopped before verification: the restore target could not be started</div>
+          
+        </td>
+        <td class="mono">-</td>
+        <td class="mono">not run</td>
+        <td class="mono">0 ms</td>
+      </tr>
+    
+    </tbody>
+  </table>
+
+  
+
+  
+
+  <div class="foot">
+    <div>SpareKeyDB 0.1.0 &middot; run <span class="mono">sk-20261220T211728Z-38eb64</span> &middot; started 2026-12-20T21:17:28Z &middot; restore status <span class="mono">not_run</span></div>
+    <div class="cmd"></div>
+    <div style="margin-top:10px">Generated locally by SpareKeyDB. No data left this machine.</div>
+  </div>
+</div>
+<script type="application/json" id="sparekeydb-report">{"schema_version":"1.1","run":{"id":"sk-20261220T211728Z-38eb64","started_at":"2026-12-20T21:17:28Z","finished_at":"2026-12-20T21:17:28Z","duration_ms":1,"result":"error","exit_code":2,"completeness":"","failure_reasons":[{"code":"environment.docker_unavailable","severity":"error","message":"the restore target could not be started","detail":"docker daemon is not reachable: exec: \"docker\": executable file not found in $PATH","check":"target.start"}]},"environment":{"tool_version":"0.1.0","go_version":"go1.26.6","os":"linux","arch":"amd64","cpus":1,"memory_bytes":2089766912},"dump":{"path":"test/fixtures/good.dump","size_bytes":91202,"sha256":"04b357e11412ca1bad10b488c342e20f5b5fae63c813ecd30da334a3642a18e3","format":"custom","compression":"","archive_version":"1.14.0","toc":{"entries_total":0,"tables":0,"sequences":0,"extensions":null,"schemas":null,"large_objects":0,"functions":0,"indexes":0},"expected_source":"","expected":{"tables":0,"rows_by_table":null,"rows_total":0}},"target":{"engine":"","host":"","database":"","server_version":"","startup_ms":0,"kept":false},"restore":{"started_at":"","duration_ms":0,"command":null,"exit_code":-1,"status":"not_run","jobs":0,"stderr_bytes":0,"errors_total":0,"errors_ignored":0,"warnings_total":0,"errors":[]},"verification":{"started_at":"","duration_ms":0,"summary":{"pass":0,"warn":0,"fail":0,"skip":9,"total":9},"checks":[{"id":"verify.connect","title":"The restored database accepts queries","status":"skip","expected":"-","actual":"not run","detail":"the drill stopped before verification: the restore target could not be started","items":[],"duration_ms":0},{"id":"verify.version","title":"Dump version is compatible with the restore server","status":"skip","expected":"-","actual":"not run","detail":"the drill stopped before verification: the restore target could not be started","items":[],"duration_ms":0},{"id":"verify.tables","title":"Every table in the dump exists after restore","status":"skip","expected":"-","actual":"not run","detail":"the drill stopped before verification: the restore target could not be started","items":[],"duration_ms":0},{"id":"verify.rowcounts","title":"Row counts match the dump","status":"skip","expected":"-","actual":"not run","detail":"the drill stopped before verification: the restore target could not be started","items":[],"duration_ms":0},{"id":"verify.sequences","title":"Sequence positions match the dump","status":"skip","expected":"-","actual":"not run","detail":"the drill stopped before verification: the restore target could not be started","items":[],"duration_ms":0},{"id":"verify.extensions","title":"Every extension in the dump is installed","status":"skip","expected":"-","actual":"not run","detail":"the drill stopped before verification: the restore target could not be started","items":[],"duration_ms":0},{"id":"verify.checksums","title":"Table data matches the dump","status":"skip","expected":"-","actual":"not run","detail":"the drill stopped before verification: the restore target could not be started","items":[],"duration_ms":0},{"id":"verify.constraints","title":"Constraints and indexes are valid after restore","status":"skip","expected":"-","actual":"not run","detail":"the drill stopped before verification: the restore target could not be started","items":[],"duration_ms":0},{"id":"verify.completeness","title":"The dump held everything the source database had","status":"skip","expected":"-","actual":"not run","detail":"the drill stopped before verification: the restore target could not be started","items":[],"duration_ms":0}]},"timing":{"restore_ms":0,"verify_ms":0,"total_ms":1,"note":"restore_ms covers the restore process alone; verify_ms covers every check after it"},"artifacts":{"json":"docs/examples/error.json","html":"docs/examples/error.html"},"notes":[]}</script>
+</body>
+</html>

@@ -1,0 +1,619 @@
+package core
+
+import (
+	"archive/tar"
+	"bufio"
+	"crypto/sha256"
+	"encoding/hex"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strconv"
+	"strings"
+	"time"
+)
+
+// DumpInfo is what we can learn about a dump without restoring it.
+type DumpInfo struct {
+	Path        string
+	Size        int64
+	SHA256      string
+	Format      string // custom | tar | directory | plain
+	Compression string
+	ArchiveVer  string
+	DumpedFrom  string
+	DumpedBy    string
+	Date        string
+	Encoding    string
+	HeaderOK    bool
+}
+
+// DetectFormat identifies the dump format from the bytes, not the extension.
+func DetectFormat(path string) (string, error) {
+	st, err := os.Stat(path)
+	if err != nil {
+		return "", err
+	}
+	if st.IsDir() {
+		if _, err := os.Stat(filepath.Join(path, "toc.dat")); err == nil {
+			return "directory", nil
+		}
+		return "", fmt.Errorf("%s is a directory but has no toc.dat, so it is not a pg_dump directory archive", path)
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		return "", err
+	}
+	defer f.Close()
+	head := make([]byte, 8192)
+	n, _ := io.ReadFull(f, head)
+	head = head[:n]
+	if len(head) >= 5 && string(head[:5]) == "PGDMP" {
+		return "custom", nil
+	}
+	if len(head) >= 262 && string(head[257:262]) == "ustar" {
+		return "tar", nil
+	}
+	s := string(head)
+	for _, marker := range []string{"PostgreSQL database dump", "CREATE TABLE", "SET statement_timeout", "COPY ", "SELECT pg_catalog.set_config"} {
+		if strings.Contains(s, marker) {
+			return "plain", nil
+		}
+	}
+	return "", fmt.Errorf("%s is not a pg_dump archive (no PGDMP header, no tar header, no SQL dump header)", path)
+}
+
+// InspectDump reads size, hash and the archive header without any external tool.
+func InspectDump(path string) (*DumpInfo, error) {
+	format, err := DetectFormat(path)
+	if err != nil {
+		return nil, err
+	}
+	di := &DumpInfo{Path: path, Format: format}
+	if format == "directory" {
+		sum, size, err := hashDir(path)
+		if err != nil {
+			return nil, err
+		}
+		di.SHA256, di.Size = sum, size
+		f, err := os.Open(filepath.Join(path, "toc.dat"))
+		if err != nil {
+			return nil, err
+		}
+		defer f.Close()
+		di.HeaderOK = parsePGDMPHeader(f, di) == nil
+		return di, nil
+	}
+
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+
+	h := sha256.New()
+	if _, err := io.Copy(h, f); err != nil {
+		return nil, err
+	}
+	di.SHA256 = hex.EncodeToString(h.Sum(nil))
+	st, err := os.Stat(path)
+	if err != nil {
+		return nil, err
+	}
+	di.Size = st.Size()
+
+	if _, err := f.Seek(0, io.SeekStart); err != nil {
+		return nil, err
+	}
+
+	switch format {
+	case "custom":
+		di.HeaderOK = parsePGDMPHeader(f, di) == nil
+	case "tar":
+		if err := parseTarHeader(f, di); err != nil {
+			return nil, err
+		}
+	case "plain":
+		parsePlainHeader(f, di)
+	}
+	return di, nil
+}
+
+func hashDir(dir string) (string, int64, error) {
+	h := sha256.New()
+	var total int64
+	err := filepath.Walk(dir, func(p string, info os.FileInfo, err error) error {
+		if err != nil {
+			return err
+		}
+		if info.IsDir() {
+			return nil
+		}
+		rel, _ := filepath.Rel(dir, p)
+		io.WriteString(h, rel)
+		f, err := os.Open(p)
+		if err != nil {
+			return err
+		}
+		defer f.Close()
+		n, err := io.Copy(h, f)
+		total += n
+		return err
+	})
+	return hex.EncodeToString(h.Sum(nil)), total, err
+}
+
+// --- PGDMP header -------------------------------------------------------
+//
+// The archive header is written by pg_backup_archiver.c WriteHead(). Reading
+// it ourselves means the pre-flight check does not depend on which pg_restore
+// version happens to be installed on the machine.
+
+type pgdmp struct {
+	r                *bufio.Reader
+	intSize          int
+	vmaj, vmin, vrev int
+}
+
+func (p *pgdmp) readInt() (int64, error) {
+	buf := make([]byte, p.intSize)
+	if _, err := io.ReadFull(p.r, buf); err != nil {
+		return 0, err
+	}
+	var v int64
+	for i, b := range buf { // little endian
+		v |= int64(b) << (8 * i)
+	}
+	return v, nil
+}
+
+func (p *pgdmp) readStr() (string, error) {
+	n, err := p.readInt()
+	if err != nil {
+		return "", err
+	}
+	if n <= 0 {
+		return "", nil
+	}
+	if n > 1<<20 {
+		return "", fmt.Errorf("implausible string length %d in archive header", n)
+	}
+	buf := make([]byte, n)
+	if _, err := io.ReadFull(p.r, buf); err != nil {
+		return "", err
+	}
+	if len(buf) > 0 && buf[len(buf)-1] == 0 {
+		buf = buf[:len(buf)-1]
+	}
+	return string(buf), nil
+}
+
+func parsePGDMPHeader(r io.Reader, di *DumpInfo) error {
+	br := bufio.NewReaderSize(r, 1<<16)
+	magic := make([]byte, 5)
+	if _, err := io.ReadFull(br, magic); err != nil {
+		return err
+	}
+	if string(magic) != "PGDMP" {
+		return fmt.Errorf("no PGDMP magic")
+	}
+	var vb [3]byte
+	if _, err := io.ReadFull(br, vb[:]); err != nil {
+		return err
+	}
+	p := &pgdmp{r: br, vmaj: int(vb[0]), vmin: int(vb[1]), vrev: int(vb[2])}
+	di.ArchiveVer = fmt.Sprintf("%d.%d.%d", p.vmaj, p.vmin, p.vrev)
+
+	var sizes [3]byte
+	if _, err := io.ReadFull(br, sizes[:]); err != nil {
+		return err
+	}
+	p.intSize = int(sizes[0])
+	format := int(sizes[2])
+	if p.intSize < 1 || p.intSize > 8 {
+		return fmt.Errorf("implausible int size %d", p.intSize)
+	}
+
+	// Compression is only unambiguous in the 1.15+ header, where it is a single
+	// algorithm byte. Older archives are read from the pg_restore -l listing.
+	if p.vmaj > 1 || (p.vmaj == 1 && p.vmin >= 15) {
+		b, err := br.ReadByte()
+		if err != nil {
+			return err
+		}
+		switch b {
+		case 0:
+			di.Compression = "none"
+		case 1:
+			di.Compression = "gzip"
+		case 2:
+			di.Compression = "lz4"
+		case 3:
+			di.Compression = "zstd"
+		default:
+			di.Compression = "unknown"
+		}
+	}
+	if di.Format == "" {
+		switch format {
+		case 1:
+			di.Format = "custom"
+		case 2:
+			di.Format = "directory"
+		case 3:
+			di.Format = "tar"
+		case 4:
+			di.Format = "plain"
+		}
+	}
+	return nil
+}
+
+func parseTarHeader(f *os.File, di *DumpInfo) error {
+	if _, err := f.Seek(0, io.SeekStart); err != nil {
+		return err
+	}
+	tr := tar.NewReader(f)
+	for {
+		hdr, err := tr.Next()
+		if err == io.EOF {
+			return fmt.Errorf("tar archive has no toc.dat")
+		}
+		if err != nil {
+			return err
+		}
+		if strings.HasSuffix(hdr.Name, "toc.dat") {
+			di.HeaderOK = parsePGDMPHeader(tr, di) == nil
+			if !di.HeaderOK {
+				return fmt.Errorf("toc.dat header is unreadable")
+			}
+			return nil
+		}
+	}
+}
+
+// headerValue pulls the text after a label, tolerating an optional colon.
+func headerValue(line, label string) string {
+	i := strings.Index(line, label)
+	if i < 0 {
+		return ""
+	}
+	v := strings.TrimSpace(line[i+len(label):])
+	v = strings.TrimSpace(strings.TrimPrefix(v, ":"))
+	return v
+}
+
+func parsePlainHeader(f *os.File, di *DumpInfo) {
+	sc := bufio.NewScanner(f)
+	buf := make([]byte, 0, 1<<16)
+	sc.Buffer(buf, 1<<20)
+	for i := 0; i < 200 && sc.Scan(); i++ {
+		line := sc.Text()
+		switch {
+		// pg_dump writes "-- Dumped from database version 17.12 (Ubuntu ...)";
+		// some versions add a colon, so accept both.
+		case strings.Contains(line, "Dumped from database version"):
+			di.DumpedFrom = headerValue(line, "Dumped from database version")
+		case strings.Contains(line, "Dumped by pg_dump version"):
+			di.DumpedBy = headerValue(line, "Dumped by pg_dump version")
+		case strings.HasPrefix(line, "SET client_encoding"):
+			if v := strings.Index(line, "'"); v >= 0 {
+				rest := line[v+1:]
+				if e := strings.Index(rest, "'"); e > 0 {
+					di.Encoding = rest[:e]
+				}
+			}
+		}
+	}
+	di.Compression = "none"
+	di.HeaderOK = true
+}
+
+// --- SQL stream ---------------------------------------------------------
+
+type StreamOpts struct {
+	Checksums        bool
+	PerTableCapBytes int64
+	GlobalCapBytes   int64
+}
+
+// StreamStats is what the dump says it contains, derived from its own SQL.
+type StreamStats struct {
+	Tables       []string
+	RowsByTable  map[string]int64
+	RowsTotal    int64
+	Checksum     map[string]string
+	ChecksumRows map[string]int64
+	ChecksumSkip map[string]string
+	Extensions   []string
+	Sequences    []string
+	Setvals      map[string]int64
+	Schemas      []string
+	Indexes      int
+	Functions    int
+	CopyBlocks   int
+	Owners       []string
+	Truncated    bool
+}
+
+// ParseSQLStream walks plain SQL as produced by pg_dump or by `pg_restore -f -`
+// and records what the dump holds: tables, rows per table, sequences with their
+// setval positions, extensions, schemas, and an optional per-table checksum of
+// the COPY data.
+func ParseSQLStream(r io.Reader, opts StreamOpts) (*StreamStats, error) {
+	st := &StreamStats{
+		RowsByTable:  map[string]int64{},
+		Checksum:     map[string]string{},
+		ChecksumRows: map[string]int64{},
+		ChecksumSkip: map[string]string{},
+		Setvals:      map[string]int64{},
+	}
+	seenTable := map[string]bool{}
+	seenExt := map[string]bool{}
+	seenSchema := map[string]bool{}
+
+	br := bufio.NewReaderSize(r, 1<<20)
+
+	var (
+		inCopy     bool
+		curTable   string
+		curRows    int64
+		curBytes   int64
+		curLines   []string
+		buffered   bool
+		globalUsed int64
+	)
+
+	finishCopy := func(terminated bool) {
+		if !terminated {
+			st.Truncated = true
+		}
+		if curTable != "" {
+			st.RowsByTable[curTable] += curRows
+			st.RowsTotal += curRows
+			if buffered && opts.Checksums {
+				st.Checksum[curTable] = hashSorted(normalizeCopyTimezone(curLines))
+				st.ChecksumRows[curTable] = curRows
+			} else if opts.Checksums {
+				st.ChecksumSkip[curTable] = "table larger than the checksum cap"
+			}
+		}
+		inCopy = false
+		curTable = ""
+		curRows = 0
+		curBytes = 0
+		curLines = nil
+		buffered = false
+	}
+
+	for {
+		line, err := br.ReadString('\n')
+		if len(line) > 0 {
+			trimmed := strings.TrimRight(line, "\r\n")
+			if inCopy {
+				if trimmed == "\\." {
+					finishCopy(true)
+				} else {
+					curRows++
+					if opts.Checksums && buffered {
+						curBytes += int64(len(trimmed)) + 1
+						globalUsed += int64(len(trimmed)) + 1
+						if curBytes > opts.PerTableCapBytes || globalUsed > opts.GlobalCapBytes {
+							buffered = false
+							curLines = nil
+						} else {
+							curLines = append(curLines, trimmed)
+						}
+					}
+				}
+			} else {
+				switch {
+				case strings.HasPrefix(trimmed, "COPY "):
+					name := copyTarget(trimmed)
+					if name != "" {
+						inCopy = true
+						curTable = name
+						st.CopyBlocks++
+						buffered = opts.Checksums
+					}
+				case strings.HasPrefix(trimmed, "CREATE TABLE "):
+					if n := createTableName(trimmed); n != "" && !seenTable[n] {
+						seenTable[n] = true
+						st.Tables = append(st.Tables, n)
+					}
+				case strings.HasPrefix(trimmed, "CREATE EXTENSION "):
+					if n := extensionName(trimmed); n != "" && !seenExt[n] {
+						seenExt[n] = true
+						st.Extensions = append(st.Extensions, n)
+					}
+				case strings.HasPrefix(trimmed, "CREATE SCHEMA "):
+					if n := simpleName(trimmed, "CREATE SCHEMA "); n != "" && !seenSchema[n] {
+						seenSchema[n] = true
+						st.Schemas = append(st.Schemas, n)
+					}
+				case strings.HasPrefix(trimmed, "CREATE SEQUENCE "):
+					if n := simpleName(trimmed, "CREATE SEQUENCE "); n != "" {
+						st.Sequences = appendUnique(st.Sequences, n)
+					}
+				case strings.HasPrefix(trimmed, "CREATE INDEX "),
+					strings.HasPrefix(trimmed, "CREATE UNIQUE INDEX "):
+					st.Indexes++
+				case strings.HasPrefix(trimmed, "CREATE FUNCTION "),
+					strings.HasPrefix(trimmed, "CREATE OR REPLACE FUNCTION "):
+					st.Functions++
+				case strings.HasPrefix(trimmed, "ALTER ") && strings.Contains(trimmed, " OWNER TO "):
+					if n := ownerName(trimmed); n != "" {
+						st.Owners = appendUnique(st.Owners, n)
+					}
+				case strings.HasPrefix(trimmed, "SELECT pg_catalog.setval("):
+					if seq, v, ok := parseSetval(trimmed); ok {
+						st.Setvals[seq] = v
+						st.Sequences = appendUnique(st.Sequences, seq)
+					}
+				}
+			}
+		}
+		if err != nil {
+			if inCopy {
+				finishCopy(false)
+			}
+			if err == io.EOF {
+				return st, nil
+			}
+			return st, err
+		}
+	}
+}
+
+// ownerName reads the role from a plain-SQL "... OWNER TO role;" statement.
+func ownerName(line string) string {
+	i := strings.LastIndex(line, " OWNER TO ")
+	if i < 0 {
+		return ""
+	}
+	v := strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(line[i+len(" OWNER TO "):]), ";"))
+	v = stripQuotes(v)
+	if v == "" || strings.ContainsAny(v, " ,\t") {
+		return ""
+	}
+	return v
+}
+
+// tstzFieldRe matches a COPY field that holds a timestamp with a UTC offset,
+// the shape pg_dump writes for a timestamptz column.
+var tstzFieldRe = regexp.MustCompile(`^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?)([+-])(\d{2})(?::?(\d{2}))?$`)
+
+var tstzLayouts = []string{
+	"2006-01-02 15:04:05.999999-07:00",
+	"2006-01-02 15:04:05.999999-07",
+	"2006-01-02 15:04:05-07:00",
+	"2006-01-02 15:04:05-07",
+}
+
+// normalizeCopyTimezone rewrites timestamps with an offset in a dump's COPY text
+// to UTC, so the dump's rendering matches the UTC rendering the drill hashes on
+// the restored side.
+//
+// pg_dump writes a timestamptz in the source server's zone and records nothing
+// about which zone that was, so the same rows would otherwise hash differently
+// from a restore that runs somewhere else. A dump made by a UTC server is
+// unchanged by this; one made anywhere else now compares equal to the restore.
+func normalizeCopyTimezone(lines []string) []string {
+	out := make([]string, len(lines))
+	for i, line := range lines {
+		fields := strings.Split(line, "\t")
+		for j, f := range fields {
+			if !tstzFieldRe.MatchString(f) {
+				continue
+			}
+			for _, layout := range tstzLayouts {
+				t, err := time.Parse(layout, f)
+				if err != nil {
+					continue
+				}
+				fields[j] = t.UTC().Format("2006-01-02 15:04:05.999999-07")
+				break
+			}
+		}
+		out[i] = strings.Join(fields, "\t")
+	}
+	return out
+}
+
+func appendUnique(list []string, v string) []string {
+	for _, x := range list {
+		if x == v {
+			return list
+		}
+	}
+	return append(list, v)
+}
+
+func normalizeName(n string) string {
+	n = strings.Trim(n, `"`)
+	if !strings.Contains(n, ".") {
+		return "public." + n
+	}
+	return n
+}
+
+func copyTarget(line string) string {
+	s := strings.TrimPrefix(line, "COPY ")
+	if i := strings.Index(s, " FROM stdin"); i >= 0 {
+		s = s[:i]
+	}
+	if i := strings.Index(s, " ("); i >= 0 {
+		s = s[:i]
+	}
+	s = strings.TrimSpace(s)
+	if s == "" {
+		return ""
+	}
+	return normalizeName(s)
+}
+
+func createTableName(line string) string {
+	s := strings.TrimPrefix(line, "CREATE TABLE ")
+	s = strings.TrimPrefix(s, "IF NOT EXISTS ")
+	s = strings.TrimSpace(s)
+	if i := strings.IndexAny(s, " (\t"); i >= 0 {
+		s = s[:i]
+	}
+	if i := strings.Index(s, " PARTITION OF"); i >= 0 {
+		s = s[:i]
+	}
+	if s == "" {
+		return ""
+	}
+	return normalizeName(s)
+}
+
+func extensionName(line string) string {
+	s := strings.TrimPrefix(line, "CREATE EXTENSION ")
+	s = strings.TrimPrefix(s, "IF NOT EXISTS ")
+	s = strings.TrimSpace(s)
+	if i := strings.IndexAny(s, " \t;"); i >= 0 {
+		s = s[:i]
+	}
+	return strings.Trim(s, `"`)
+}
+
+func simpleName(line, prefix string) string {
+	s := strings.TrimPrefix(line, prefix)
+	s = strings.TrimPrefix(s, "IF NOT EXISTS ")
+	s = strings.TrimSpace(s)
+	if i := strings.IndexAny(s, " \t;("); i >= 0 {
+		s = s[:i]
+	}
+	if s == "" {
+		return ""
+	}
+	return normalizeName(s)
+}
+
+func parseSetval(line string) (string, int64, bool) {
+	i := strings.Index(line, "setval('")
+	if i < 0 {
+		return "", 0, false
+	}
+	rest := line[i+len("setval('"):]
+	j := strings.Index(rest, "'")
+	if j <= 0 {
+		return "", 0, false
+	}
+	seq := normalizeName(rest[:j])
+	rest = rest[j+1:]
+	rest = strings.TrimPrefix(rest, ",")
+	rest = strings.TrimSpace(rest)
+	k := strings.IndexAny(rest, ",)")
+	if k < 0 {
+		return "", 0, false
+	}
+	v, err := strconv.ParseInt(strings.TrimSpace(rest[:k]), 10, 64)
+	if err != nil {
+		return "", 0, false
+	}
+	return seq, v, true
+}

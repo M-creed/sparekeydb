@@ -1,0 +1,849 @@
+package core
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"runtime"
+	"sort"
+	"strconv"
+	"strings"
+	"time"
+)
+
+type Options struct {
+	DumpPath        string
+	TargetKind      string // docker | local
+	Image           string
+	DSN             string
+	JSONPath        string
+	HTMLPath        string
+	ManifestPath    string
+	RequireManifest bool
+	IgnoreErrors    []string
+	ChecksumTables  []string
+	NoChecksum      bool
+	Jobs            int
+	Timeout         time.Duration
+	KeepContainer   bool
+	PreserveOwner   bool
+	Logf            func(format string, a ...any)
+}
+
+const ToolVersion = "0.1.0"
+
+type drill struct {
+	rep      *Report
+	opts     Options
+	logf     func(string, ...any)
+	eng      Engine
+	dump     *DumpInfo
+	stats    *StreamStats
+	toc      *TOCHeader
+	manifest *Manifest
+	ignores  []*regexp.Regexp
+}
+
+// Run performs one drill and always returns a report, even when it stops early.
+func RunDrill(ctx context.Context, opts Options) (*Report, error) {
+	start := time.Now()
+	rep := &Report{SchemaVersion: SchemaVersion, Notes: []string{}}
+	rep.Run.ID = newRunID()
+	rep.Run.StartedAt = start.UTC().Format(time.RFC3339)
+	rep.Run.FailureReasons = []Reason{}
+	rep.Restore.Status = RestoreNotRun
+	rep.Restore.ExitCode = -1
+	rep.Restore.Errors = []RestoreError{}
+	fillEnvironment(rep)
+
+	logf := opts.Logf
+	if logf == nil {
+		logf = func(string, ...any) {}
+	}
+
+	var ignores []*regexp.Regexp
+	for _, p := range opts.IgnoreErrors {
+		re, err := regexp.Compile(p)
+		if err != nil {
+			return nil, fmt.Errorf("bad --ignore-error pattern %q: %w", p, err)
+		}
+		ignores = append(ignores, re)
+	}
+
+	d := &drill{rep: rep, opts: opts, logf: logf, ignores: ignores}
+	d.execute(ctx)
+
+	rep.Run.FinishedAt = time.Now().UTC().Format(time.RFC3339)
+	total := msCeil(time.Since(start))
+	rep.Run.DurationMS = total
+	rep.Timing.TotalMS = total
+	rep.Timing.RestoreMS = rep.Restore.DurationMS
+	rep.Timing.VerifyMS = rep.Verification.DurationMS
+	rep.Timing.Note = "restore_ms covers the restore process alone; verify_ms covers every check after it"
+	if len(rep.Verification.Checks) == 0 {
+		// The fixed check list is always present: a drill that stopped early
+		// reports every check as skipped with the reason, never omits them.
+		detail := "the drill stopped before verification"
+		if len(rep.Run.FailureReasons) > 0 {
+			detail += ": " + rep.Run.FailureReasons[0].Message
+		}
+		rep.Verification.Checks = skippedChecks(detail)
+		summarize(rep)
+	}
+	rep.Finalize()
+	return rep, nil
+}
+
+func (d *drill) execute(ctx context.Context) {
+	rep := d.rep
+
+	// 1. Pre-flight: read the dump without any external tool.
+	d.logf("reading %s", d.opts.DumpPath)
+	di, err := InspectDump(d.opts.DumpPath)
+	if err != nil {
+		code := "dump.unreadable"
+		if strings.Contains(err.Error(), "not a pg_dump archive") {
+			code = "dump.unsupported_format"
+		}
+		rep.AddReason(code, SevError, "the dump file could not be read", err.Error(), "dump.preflight", "")
+		return
+	}
+	d.dump = di
+	d.setDumpSection(di)
+	if di.Size == 0 {
+		rep.AddReason("dump.unreadable", SevError, "the dump file is empty", d.opts.DumpPath, "dump.preflight", "")
+		return
+	}
+
+	// 2. Target.
+	d.logf("starting the %s target", d.opts.TargetKind)
+	// Registered before the start so a half-started container is still removed.
+	defer d.stopEngine()
+	if err := d.startEngine(ctx); err != nil {
+		return
+	}
+
+	srv, err := d.eng.ServerVersion(ctx)
+	if err != nil {
+		rep.AddReason("environment.target_timeout", SevError, "the target server did not report its version", err.Error(), "target.start", "")
+		d.syncTarget()
+		return
+	}
+	rep.Target.ServerVersion = srv
+	rep.Target.ServerVersionNum = versionNum(srv)
+
+	// 3. Archive listing, for the header and the object counts.
+	if listing, err := d.eng.ListTOC(ctx, "", di.Format); err == nil && listing != "" {
+		h := ParseTOCListing(listing)
+		d.toc = &h
+		if h.DumpedFrom != "" {
+			di.DumpedFrom = h.DumpedFrom
+		}
+		if h.DumpedBy != "" {
+			di.DumpedBy = h.DumpedBy
+		}
+		rep.Dump.TOC = TOC{
+			EntriesTotal: h.Entries,
+			Tables:       h.Tables,
+			Sequences:    h.Sequences,
+			Extensions:   h.Extensions,
+			Schemas:      h.Schemas,
+			LargeObjects: h.LargeObjects,
+			Functions:    h.Functions,
+			Indexes:      h.Indexes,
+		}
+		rep.Dump.DumpedFromVersion = di.DumpedFrom
+		rep.Dump.DumpedByVersion = di.DumpedBy
+		rep.Dump.DumpedFromVersionNum = versionNum(di.DumpedFrom)
+		if di.Date == "" && h.ArchiveDate != "" {
+			// keep the DumpInfo in step with the report: the manifest ordering
+			// check compares against this date
+			di.Date = h.ArchiveDate
+			rep.Dump.DumpDate = h.ArchiveDate
+		}
+		if di.Compression == "" && h.Compression != "" {
+			rep.Dump.Compression = h.Compression
+		}
+	}
+
+	dumpMajor := majorOf(di.DumpedFrom)
+	serverMajor := majorOf(srv)
+	if dumpMajor > 0 && serverMajor > 0 && dumpMajor > serverMajor {
+		rep.AddReason("version.dump_newer_than_server", SevFail,
+			fmt.Sprintf("the dump is from PostgreSQL %d and the restore server is %d", dumpMajor, serverMajor),
+			"a newer dump cannot be read by an older server, so no restore was attempted",
+			"version.preflight", "dump")
+		rep.Restore.Status = RestoreNotRun
+		rep.Restore.ExitCode = -1
+		rep.Restore.Errors = []RestoreError{}
+		rep.Verification.Checks = skippedChecks("the restore was not attempted: the dump is newer than the target server")
+		// The version check did run, and it failed; the rest could not.
+		rep.Verification.Checks[1] = versionFailureCheck(di.DumpedFrom, srv,
+			"a newer dump cannot be read by an older server")
+		summarize(rep)
+		return
+	}
+
+	// 4. What the dump says it holds.
+	d.logf("reading the dump contents")
+	stats, serr := d.readStream(ctx)
+	if stats == nil {
+		stats = &StreamStats{
+			RowsByTable: map[string]int64{}, Checksum: map[string]string{},
+			ChecksumRows: map[string]int64{}, ChecksumSkip: map[string]string{}, Setvals: map[string]int64{},
+		}
+	}
+	d.stats = stats
+	if serr != nil {
+		msg := serr.Error()
+		lower := strings.ToLower(msg)
+		if strings.Contains(lower, "unsupported version") {
+			rep.AddReason("version.pg_restore_too_old", SevError,
+				"the pg_restore available here cannot read this dump's archive version", msg, "dump.stream", "")
+			rep.Restore.Status = RestoreNotRun
+			rep.Restore.ExitCode = -1
+			rep.Restore.Errors = []RestoreError{}
+			rep.Verification.Checks = skippedChecks("the restore was not attempted: pg_restore cannot read this archive")
+			summarize(rep)
+			return
+		}
+		// A damaged archive is still restored: the restore shows how much of the
+		// backup survives, and the failure stays loud either way.
+		code, message := "dump.corrupt", "the dump could not be read to the end"
+		if strings.Contains(lower, "end of file") || strings.Contains(lower, "unexpected eof") ||
+			strings.Contains(lower, "could not read from input") {
+			code, message = "dump.truncated", "the dump is truncated and could not be read to the end"
+		}
+		rep.AddReason(code, SevFail, message, msg, "dump.stream", "")
+	}
+	if stats.Truncated {
+		rep.AddReason("dump.truncated", SevFail, "the dump ends inside a COPY block, so the file is truncated",
+			"the last table's data stops without a terminator", "dump.stream", "")
+	}
+
+	// 5. Expectations. A manifest is the only thing that can prove the dump is
+	// complete; the dump's own contents can only prove the restore is faithful.
+	exp := &Expectations{
+		Source:      "dump",
+		Tables:      stats.Tables,
+		RowsByTable: stats.RowsByTable,
+		RowsTotal:   stats.RowsTotal,
+		Extensions:  stats.Extensions,
+		Setvals:     stats.Setvals,
+	}
+	rep.Run.Completeness = CompletenessUnverified
+	if d.opts.ManifestPath != "" {
+		m, err := LoadManifest(d.opts.ManifestPath)
+		if err != nil {
+			rep.AddReason("internal.error", SevError, "the manifest could not be read", err.Error(), "manifest", "")
+			return
+		}
+		d.manifest = m
+		exp = &Expectations{
+			Source:      "manifest",
+			Tables:      m.Tables,
+			RowsByTable: m.RowsByTable,
+			RowsTotal:   m.RowsTotal,
+			Extensions:  m.Extensions,
+			Setvals:     m.Sequences,
+		}
+		rep.Run.Completeness = CompletenessVerified
+		rep.Manifest = &ManifestInfo{
+			Path:          d.opts.ManifestPath,
+			CapturedAt:    m.CapturedAt,
+			SourceVersion: m.Source.ServerVersion,
+			Database:      m.Source.Database,
+			Tables:        len(m.Tables),
+			RowsTotal:     m.RowsTotal,
+			HasDigests:    len(m.Digests) > 0,
+		}
+		rep.Notes = append(rep.Notes, "completeness was checked against a manifest captured at "+orDash(m.CapturedAt))
+	} else {
+		rep.Notes = append(rep.Notes, "no manifest was supplied: the restore was checked against the dump's own contents, which cannot show data the dump never had")
+		if d.opts.RequireManifest {
+			rep.AddReason("manifest.missing", SevFail,
+				"no manifest was supplied, so the dump's completeness cannot be proven",
+				"run `sparekeydb capture` against the source before pg_dump, then pass --manifest here",
+				"manifest", "")
+		}
+	}
+	rep.Dump.ExpectedSource = exp.Source
+	rep.Dump.Expected = Expected{Tables: len(exp.Tables), RowsByTable: exp.RowsByTable, RowsTotal: exp.RowsTotal}
+	if len(stats.Extensions) > len(rep.Dump.TOC.Extensions) {
+		rep.Dump.TOC.Extensions = stats.Extensions
+	}
+	if rep.Dump.TOC.Tables == 0 {
+		rep.Dump.TOC.Tables = len(stats.Tables)
+	}
+	if rep.Dump.TOC.Sequences == 0 {
+		rep.Dump.TOC.Sequences = len(stats.Sequences)
+	}
+	if rep.Dump.TOC.Schemas == nil {
+		rep.Dump.TOC.Schemas = stats.Schemas
+	}
+	if rep.Dump.TOC.Indexes == 0 {
+		rep.Dump.TOC.Indexes = stats.Indexes
+	}
+	if rep.Dump.TOC.Functions == 0 {
+		rep.Dump.TOC.Functions = stats.Functions
+	}
+
+	// 6. The restore itself, timed on its own.
+	d.logf("restoring")
+	var args []string
+	if !d.opts.PreserveOwner {
+		args = append(args, "--no-owner", "--no-acl")
+	}
+	if d.opts.Jobs > 1 {
+		args = append(args, "--jobs", strconv.Itoa(d.opts.Jobs))
+	}
+	rep.Restore.Jobs = max(d.opts.Jobs, 1)
+	rep.Restore.StartedAt = time.Now().UTC().Format(time.RFC3339)
+	outcome, rerr := d.eng.Restore(ctx, "", di.Format, args)
+	rep.Restore.DurationMS = outcome.Duration.Milliseconds()
+	rep.Restore.Command = outcome.Command
+	rep.Restore.ExitCode = outcome.ExitCode
+	rep.Restore.StderrBytes = len(outcome.Stderr)
+	if !d.opts.PreserveOwner {
+		rep.Notes = append(rep.Notes, "ownership and ACLs were not restored (--no-owner --no-acl); pass --preserve-owner to include them")
+	}
+	if rerr != nil {
+		rep.AddReason("internal.error", SevError, "the restore process could not be run", rerr.Error(), "restore", "")
+	}
+
+	errs, warnings := ParseRestoreStderr(outcome.Stderr, d.ignores)
+	rep.Restore.Errors = errs
+	if rep.Restore.Errors == nil {
+		rep.Restore.Errors = []RestoreError{}
+	}
+	rep.Restore.WarningsTotal = warnings
+	rep.Restore.ErrorsTotal = len(errs)
+	ignored := 0
+	var unignored []RestoreError
+	for _, e := range errs {
+		if e.Ignored {
+			ignored++
+		} else {
+			unignored = append(unignored, e)
+		}
+	}
+	rep.Restore.ErrorsIgnored = ignored
+
+	switch {
+	case outcome.TimedOut:
+		rep.Restore.Status = RestoreTimeout
+		rep.AddReason("restore.timeout", SevError, "the restore did not finish before the timeout", "raise --timeout for a large dump", "restore", "")
+	case len(unignored) > 0:
+		rep.Restore.Status = RestoreFailed
+		detail := summarizeErrors(unignored)
+		rep.AddReason("restore.errors", SevFail,
+			fmt.Sprintf("the restore reported %d %s that %s not on the ignore list", len(unignored), plural(len(unignored), "error", "errors"), plural(len(unignored), "is", "are")),
+			detail, "restore.stderr", firstObject(unignored))
+	case ignored > 0:
+		// pg_restore exits 1 when it logged errors, even ignored ones.
+		rep.Restore.Status = RestoreErrorsIgnored
+		rep.Notes = append(rep.Notes, fmt.Sprintf("%d %s ignored by the ignore list", ignored, plural(ignored, "error was", "errors were")))
+	case outcome.ExitCode != 0:
+		rep.Restore.Status = RestoreFailed
+		rep.AddReason("restore.exit_nonzero", SevFail,
+			fmt.Sprintf("the restore exited with status %d and printed no parsable error", outcome.ExitCode),
+			lastLines(string(outcome.Stderr), 5), "restore.exit", "")
+	default:
+		rep.Restore.Status = RestoreClean
+	}
+
+	// The one restore failure worth naming in its own words: pg_restore says the
+	// target cannot resolve a role the dump expects. It stays in addition to
+	// restore.errors, never instead of it.
+	if roles := MissingRoles(unignored); len(roles) > 0 {
+		rep.AddReason("restore.missing_role", SevFail,
+			fmt.Sprintf("the target is missing %d %s the dump expects: %s", len(roles), plural(len(roles), "role", "roles"), strings.Join(roles, ", ")),
+			"pg_restore could not resolve "+strings.Join(roles, ", ")+" on the target; the dump's objects belong to those roles",
+			"restore.stderr", firstObject(unignored))
+	}
+
+	// The dump names the roles its objects belong to. Under the default
+	// --no-owner --no-acl those names never reach the target, so pg_restore
+	// reports nothing and a dump expecting roles the target does not have would
+	// read clean. Say it as a warning: the verdict does not change, but the
+	// report no longer hides what was dropped.
+	if missing := d.missingRoles(ctx, d.dumpRoles(stats)); len(missing) > 0 {
+		detail := "the target does not have " + strings.Join(missing, ", ")
+		if !d.opts.PreserveOwner {
+			detail += "; ownership was not restored (--no-owner --no-acl), so pg_restore reported nothing about them. Pass --preserve-owner to restore ownership and see the errors"
+		}
+		rep.AddReason("restore.roles_missing", SevWarn,
+			fmt.Sprintf("the dump expects %d %s that the target does not have", len(missing), plural(len(missing), "role", "roles")),
+			detail, "restore", "")
+	}
+
+	// 7. Verification, timed separately.
+	d.logf("verifying")
+	checksumTables, crossVersion := d.checksumPlan(stats, dumpMajor, serverMajor)
+	wantDigest := map[string]string{}
+	wantRows := map[string]int64{}
+	for _, t := range checksumTables {
+		if d.manifest != nil {
+			if h, ok := d.manifest.Digests[t]; ok {
+				wantDigest[t] = h
+				wantRows[t] = d.manifest.RowsByTable[t]
+				continue
+			}
+		}
+		if h, ok := stats.Checksum[t]; ok {
+			wantDigest[t] = h
+			wantRows[t] = stats.ChecksumRows[t]
+		}
+	}
+	checker := &Checker{
+		Eng:            d.eng,
+		Dump:           di,
+		Exp:            exp,
+		ChecksumTables: checksumTables,
+		ChecksumWant:   wantDigest,
+		ChecksumRows:   wantRows,
+		ChecksumSkip:   stats.ChecksumSkip,
+		CrossVersion:   crossVersion,
+		SkipChecksums:  d.opts.NoChecksum,
+		TOC:            d.toc,
+		Manifest:       d.manifest,
+	}
+	vstart := time.Now()
+	rep.Verification.StartedAt = vstart.UTC().Format(time.RFC3339)
+	checks, reasons := checker.RunAll(ctx)
+	rep.Verification.DurationMS = time.Since(vstart).Milliseconds()
+	rep.Verification.Checks = checks
+	for _, r := range reasons {
+		if r.Severity == SevWarn {
+			continue
+		}
+		rep.AddReason(r.Code, r.Severity, r.Message, r.Detail, r.Check, r.Object)
+	}
+	summarize(rep)
+	d.syncTarget()
+}
+
+// --- pieces -------------------------------------------------------------
+
+// dumpRoles is every role the dump says its objects belong to: from the archive
+// listing for custom, tar and directory dumps, from the OWNER TO statements for
+// plain SQL.
+func (d *drill) dumpRoles(stats *StreamStats) []string {
+	var roles []string
+	if d.toc != nil {
+		for _, r := range d.toc.Owners {
+			roles = appendUnique(roles, r)
+		}
+	}
+	if stats != nil {
+		for _, r := range stats.Owners {
+			roles = appendUnique(roles, r)
+		}
+	}
+	return roles
+}
+
+// missingRoles asks the target which of the dump's roles it does not have. A
+// target that cannot answer leaves this silent: verify.connect reports that.
+func (d *drill) missingRoles(ctx context.Context, want []string) []string {
+	if len(want) == 0 || d.eng == nil {
+		return nil
+	}
+	got, err := d.eng.Query(ctx, "SELECT coalesce(string_agg(rolname, E'\\n'), '') FROM pg_roles")
+	if err != nil {
+		return nil
+	}
+	have := map[string]bool{}
+	for _, name := range strings.Split(got, "\n") {
+		have[strings.TrimSpace(name)] = true
+	}
+	var missing []string
+	for _, r := range want {
+		if r != "" && !have[r] {
+			missing = append(missing, r)
+		}
+	}
+	return missing
+}
+
+func (d *drill) setDumpSection(di *DumpInfo) {
+	d.rep.Dump = DumpSection{
+		Path:                 di.Path,
+		SizeBytes:            di.Size,
+		SHA256:               di.SHA256,
+		Format:               di.Format,
+		Compression:          di.Compression,
+		DumpedFromVersion:    di.DumpedFrom,
+		DumpedByVersion:      di.DumpedBy,
+		DumpedFromVersionNum: versionNum(di.DumpedFrom),
+		DumpDate:             di.Date,
+		Encoding:             di.Encoding,
+		ArchiveVersion:       di.ArchiveVer,
+	}
+}
+
+func (d *drill) startEngine(ctx context.Context) error {
+	switch d.opts.TargetKind {
+	case "docker":
+		eng := NewDockerEngine(d.opts.Image, d.rep.Run.ID, d.opts.DumpPath, d.dump.Format, d.opts.KeepContainer)
+		d.eng = eng
+		if err := eng.Start(ctx); err != nil {
+			msg := err.Error()
+			// Three different failures, three different codes. A container that
+			// started but never became ready is a startup failure, not an image
+			// problem: calling it image_pull_failed sends the reader looking in
+			// the wrong place.
+			code := "target.start"
+			switch {
+			case strings.Contains(msg, "daemon is not reachable") || strings.Contains(msg, "executable file not found"):
+				code = "environment.docker_unavailable"
+			case isPullFailure(msg):
+				code = "environment.image_pull_failed"
+			}
+			d.rep.AddReason(code, SevError, "the restore target could not be started", msg, "target.start", "")
+			d.rep.Target = *eng.Info()
+			d.rep.Target.ServerVersion = ""
+			return err
+		}
+		d.rep.Environment.DockerVersion = eng.dockerVer
+		return nil
+	case "local":
+		eng, err := NewLocalEngine(d.opts.DSN, d.opts.DumpPath, d.dump.Format)
+		if err != nil {
+			d.rep.AddReason("internal.error", SevError, "the local target could not be configured", err.Error(), "target.start", "")
+			return err
+		}
+		d.eng = eng
+		if err := eng.Start(ctx); err != nil {
+			d.rep.AddReason("environment.target_timeout", SevError, "the local target could not be reached", err.Error(), "target.start", "")
+			return err
+		}
+		if v, err := pgRestoreVersion(); err == nil {
+			d.rep.Environment.PGClientVer = v
+		}
+		d.rep.Environment.PGRestorePath = whichPgRestore()
+		return nil
+	default:
+		err := fmt.Errorf("unknown target %q, use docker or local", d.opts.TargetKind)
+		d.rep.AddReason("internal.error", SevError, "unknown target", err.Error(), "target.start", "")
+		return err
+	}
+}
+
+func (d *drill) stopEngine() {
+	if d.eng == nil {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	if err := d.eng.Stop(ctx); err != nil {
+		d.rep.Notes = append(d.rep.Notes, "cleanup reported: "+err.Error())
+	}
+	d.syncTarget()
+}
+
+func (d *drill) syncTarget() {
+	if d.eng == nil {
+		return
+	}
+	info := d.eng.Info()
+	if info == nil {
+		return
+	}
+	info.ServerVersion = d.rep.Target.ServerVersion
+	d.rep.Target = *info
+}
+
+func (d *drill) readStream(ctx context.Context) (*StreamStats, error) {
+	rc, err := d.eng.SQLStream(ctx, "", d.dump.Format)
+	if err != nil {
+		return nil, err
+	}
+	opts := StreamOpts{Checksums: !d.opts.NoChecksum, PerTableCapBytes: 64 << 20, GlobalCapBytes: 384 << 20}
+	stats, perr := ParseSQLStream(rc, opts)
+	cerr := rc.Close()
+	if perr != nil {
+		return stats, perr
+	}
+	if cerr != nil {
+		return stats, cerr
+	}
+	return stats, nil
+}
+
+func (d *drill) checksumPlan(stats *StreamStats, dumpMajor, serverMajor int) ([]string, bool) {
+	cross := dumpMajor > 0 && serverMajor > 0 && dumpMajor != serverMajor
+	if d.opts.NoChecksum {
+		return nil, cross
+	}
+
+	// A manifest's digests compare the source against the restored database,
+	// which is the chain that matters. They win over anything derived from the
+	// dump.
+	if d.manifest != nil && len(d.manifest.Digests) > 0 {
+		var out []string
+		for t := range d.manifest.Digests {
+			out = append(out, t)
+		}
+		sort.Strings(out)
+		if len(d.opts.ChecksumTables) > 0 {
+			wanted := map[string]bool{}
+			for _, t := range d.opts.ChecksumTables {
+				wanted[normalizeName(t)] = true
+			}
+			var kept []string
+			for _, t := range out {
+				if wanted[t] {
+					kept = append(kept, t)
+				}
+			}
+			out = kept
+		}
+		if len(out) > 0 {
+			d.rep.Notes = append(d.rep.Notes, fmt.Sprintf("checksums compare %d tables against the manifest's digests", len(out)))
+		}
+		return out, cross
+	}
+
+	if len(d.opts.ChecksumTables) > 0 {
+		var out []string
+		for _, t := range d.opts.ChecksumTables {
+			n := normalizeName(t)
+			if _, ok := stats.Checksum[n]; ok {
+				out = append(out, n)
+			} else {
+				d.rep.Notes = append(d.rep.Notes, "no dump-side checksum for "+n+", it was not sampled")
+			}
+		}
+		return out, cross
+	}
+
+	type cand struct {
+		table string
+		rows  int64
+	}
+	var cands []cand
+	for t := range stats.Checksum {
+		cands = append(cands, cand{table: t, rows: stats.ChecksumRows[t]})
+	}
+	sort.Slice(cands, func(i, j int) bool { return cands[i].rows > cands[j].rows })
+	const maxSample = 3
+	var out []string
+	for _, c := range cands {
+		if len(out) >= maxSample {
+			break
+		}
+		out = append(out, c.table)
+	}
+	if len(out) > 0 {
+		d.rep.Notes = append(d.rep.Notes, fmt.Sprintf("checksums cover %d sampled tables: %s", len(out), strings.Join(out, ", ")))
+	}
+	return out, cross
+}
+
+// versionFailureCheck is the version check when the drill stops there: it ran
+// and it failed, so it is reported as a failure rather than a skip.
+func versionFailureCheck(dumpV, srvV, detail string) Check {
+	ch := newCheck("verify.version", "Dump version is compatible with the restore server")
+	ch.Status = StatusFail
+	ch.Expected = fmt.Sprintf("dump %s <= server %s", orDash(shortVersion(dumpV)), orDash(shortVersion(srvV)))
+	ch.Actual = fmt.Sprintf("dump %s, server %s", orDash(shortVersion(dumpV)), orDash(shortVersion(srvV)))
+	ch.Detail = detail
+	return ch
+}
+
+func skippedChecks(detail string) []Check {
+	ids := []struct{ id, title string }{
+		{"verify.connect", "The restored database accepts queries"},
+		{"verify.version", "Dump version is compatible with the restore server"},
+		{"verify.tables", "Every table in the dump exists after restore"},
+		{"verify.rowcounts", "Row counts match the dump"},
+		{"verify.sequences", "Sequence positions match the dump"},
+		{"verify.extensions", "Every extension in the dump is installed"},
+		{"verify.checksums", "Table data matches the dump"},
+		{"verify.constraints", "Constraints and indexes are valid after restore"},
+		{"verify.completeness", "The dump held everything the source database had"},
+	}
+	out := make([]Check, 0, len(ids))
+	for _, x := range ids {
+		ch := newCheck(x.id, x.title)
+		ch.Status = StatusSkip
+		ch.Detail = detail
+		ch.Expected = "-"
+		ch.Actual = "not run"
+		out = append(out, ch)
+	}
+	return out
+}
+
+func summarize(rep *Report) {
+	s := Summary{}
+	for _, c := range rep.Verification.Checks {
+		switch c.Status {
+		case StatusPass:
+			s.Pass++
+		case StatusWarn:
+			s.Warn++
+		case StatusFail:
+			s.Fail++
+		case StatusSkip:
+			s.Skip++
+		}
+	}
+	s.Total = len(rep.Verification.Checks)
+	rep.Verification.Summary = s
+}
+
+func fillEnvironment(rep *Report) {
+	rep.Environment = Environment{
+		ToolVersion: ToolVersion,
+		GoVersion:   runtime.Version(),
+		OS:          runtime.GOOS,
+		Arch:        runtime.GOARCH,
+		CPUs:        runtime.NumCPU(),
+		MemoryBytes: totalMemory(),
+	}
+}
+
+func totalMemory() int64 {
+	b, err := os.ReadFile("/proc/meminfo")
+	if err != nil {
+		return 0
+	}
+	for _, line := range strings.Split(string(b), "\n") {
+		if strings.HasPrefix(line, "MemTotal:") {
+			f := strings.Fields(line)
+			if len(f) >= 2 {
+				kb, err := strconv.ParseInt(f[1], 10, 64)
+				if err == nil {
+					return kb * 1024
+				}
+			}
+		}
+	}
+	return 0
+}
+
+func pgRestoreVersion() (string, error) {
+	out, err := exec.Command("pg_restore", "--version").Output()
+	if err != nil {
+		return "", err
+	}
+	return strings.TrimSpace(string(out)), nil
+}
+
+func whichPgRestore() string {
+	p, err := exec.LookPath("pg_restore")
+	if err != nil {
+		return ""
+	}
+	return p
+}
+
+// msCeil rounds up, so a drill that finished always reports at least 1 ms
+// rather than a 0 that reads like "nothing was measured".
+func msCeil(d time.Duration) int64 {
+	ms := d.Milliseconds()
+	if ms == 0 && d > 0 {
+		return 1
+	}
+	return ms
+}
+
+func newRunID() string {
+	return "sk-" + time.Now().UTC().Format("20060102T150405Z") + "-" + randomToken(3)
+}
+
+func summarizeErrors(errs []RestoreError) string {
+	var bits []string
+	seen := map[string]bool{}
+	for _, e := range errs {
+		k := e.Message
+		if seen[k] {
+			continue
+		}
+		seen[k] = true
+		if e.Object != "" {
+			bits = append(bits, e.Object+": "+e.Message)
+		} else {
+			bits = append(bits, e.Message)
+		}
+		if len(bits) >= 5 {
+			break
+		}
+	}
+	return strings.Join(bits, "; ")
+}
+
+func firstObject(errs []RestoreError) string {
+	for _, e := range errs {
+		if e.Object != "" {
+			return e.Object
+		}
+	}
+	return ""
+}
+
+// isPullFailure reports whether docker could not get the image at all, as
+// opposed to getting it and failing to start a server from it.
+func isPullFailure(msg string) bool {
+	lower := strings.ToLower(msg)
+	for _, s := range []string{
+		"pull access denied",
+		"manifest unknown",
+		"no such image",
+		"not found: manifest",
+		"error pulling image",
+		"failed to pull",
+		"unable to find image",
+		"image not found",
+	} {
+		if strings.Contains(lower, s) {
+			return true
+		}
+	}
+	return false
+}
+
+func lastLines(s string, n int) string {
+	lines := strings.Split(strings.TrimRight(s, "\n"), "\n")
+	if len(lines) > n {
+		lines = lines[len(lines)-n:]
+	}
+	return strings.Join(lines, "\n")
+}
+
+func max(a, b int) int {
+	if a > b {
+		return a
+	}
+	return b
+}
+
+// WriteReports writes the JSON report and the HTML page and fills Artifacts.
+func WriteReports(rep *Report, jsonPath, htmlPath string) error {
+	if jsonPath == "" {
+		jsonPath = filepath.Join(".", "sparekeydb-"+rep.Run.ID+".json")
+	}
+	if htmlPath == "" {
+		htmlPath = strings.TrimSuffix(jsonPath, filepath.Ext(jsonPath)) + ".html"
+	}
+	rep.Artifacts.JSON = jsonPath
+	rep.Artifacts.HTML = htmlPath
+	b, err := json.MarshalIndent(rep, "", "  ")
+	if err != nil {
+		return err
+	}
+	if err := os.WriteFile(jsonPath, append(b, '\n'), 0o644); err != nil {
+		return err
+	}
+	html, err := RenderHTML(rep)
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(htmlPath, []byte(html), 0o644)
+}

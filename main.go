@@ -1,0 +1,288 @@
+// SpareKeyDB proves that a PostgreSQL backup restores, and that it held
+// everything the source database had.
+//
+// Two commands do the work:
+//
+//	capture  reads the source database before pg_dump and writes a manifest
+//	run      restores the dump and checks it against that manifest
+//
+// The split exists because pg_restore carries on after errors, and because a
+// dump that is missing data still restores cleanly and still matches its own
+// contents. Only counts taken on the source can prove a dump is complete.
+package main
+
+import (
+	"context"
+	"flag"
+	"fmt"
+	"os"
+	"os/signal"
+	"strings"
+	"syscall"
+	"time"
+
+	"sparekeydb/internal/core"
+)
+
+const usage = `SpareKeyDB - prove that a PostgreSQL backup restores, and that it is complete.
+
+Usage:
+  sparekeydb capture --dsn DSN --out FILE [options]
+  sparekeydb run --dump FILE [--manifest FILE] [options]
+  sparekeydb version
+
+capture options (run before pg_dump, against the source database):
+  --dsn DSN               source database, postgres://user:pass@host:port/db
+  --out FILE              where to write the manifest
+  --digests               also hash each table's data (slower, stronger)
+  --digest-tables LIST    comma separated tables to hash
+  --digest-max-bytes N    skip hashing tables bigger than this (default 512MB)
+
+run options:
+  --dump PATH             dump to test (custom, tar, directory or plain SQL)
+  --manifest PATH         manifest from capture; without it completeness is unverified
+  --require-manifest      treat a missing manifest as a failure
+  --target docker|local   where to restore (default docker)
+  --image TAG             Postgres image for the docker target (default postgres:16)
+  --dsn DSN               server for the local target
+  --json PATH             JSON report path (default ./sparekeydb-<run>.json)
+  --html PATH             HTML report path (default next to the JSON)
+  --ignore-error REGEX    treat a restore error matching this as expected (repeatable)
+  --checksum-tables LIST  comma separated tables to checksum
+  --no-checksum           skip data checksums
+  --jobs N                pg_restore --jobs (default 1)
+  --timeout DURATION      whole drill timeout (default 15m)
+  --keep-container        leave the container running for inspection
+  --preserve-owner        restore ownership and ACLs instead of --no-owner --no-acl
+  --quiet                 only print the verdict
+
+Exit status:
+  0  pass: the restore worked and a manifest proved the dump was complete
+  1  fail: the backup, the dump or the restore is not sound
+  2  error: the drill could not be run (no Docker, unreadable file, bad manifest)
+  3  restored, completeness unverified: no manifest was supplied
+`
+
+func main() {
+	if len(os.Args) < 2 {
+		fmt.Fprint(os.Stderr, usage)
+		os.Exit(2)
+	}
+	switch os.Args[1] {
+	case "run":
+		os.Exit(cmdRun(os.Args[2:]))
+	case "capture":
+		os.Exit(cmdCapture(os.Args[2:]))
+	case "manifest":
+		// the command was called manifest before completeness became a verdict
+		fmt.Fprintln(os.Stderr, "sparekeydb: manifest is now called capture")
+		os.Exit(cmdCapture(os.Args[2:]))
+	case "version", "--version", "-v":
+		fmt.Printf("sparekeydb %s (schema %s)\n", core.ToolVersion, core.SchemaVersion)
+	case "help", "--help", "-h":
+		fmt.Print(usage)
+	default:
+		fmt.Fprintf(os.Stderr, "unknown command %q\n\n%s", os.Args[1], usage)
+		os.Exit(2)
+	}
+}
+
+type stringList []string
+
+func (s *stringList) String() string { return strings.Join(*s, ",") }
+func (s *stringList) Set(v string) error {
+	*s = append(*s, v)
+	return nil
+}
+
+func splitList(v string) []string {
+	var out []string
+	for _, part := range strings.Split(v, ",") {
+		if part = strings.TrimSpace(part); part != "" {
+			out = append(out, part)
+		}
+	}
+	return out
+}
+
+func cmdCapture(args []string) int {
+	fs := flag.NewFlagSet("capture", flag.ExitOnError)
+	var (
+		dsn       = fs.String("dsn", "", "source database")
+		out       = fs.String("out", "sparekeydb-manifest.json", "where to write the manifest")
+		digests   = fs.Bool("digests", false, "also hash each table's data")
+		digTables = fs.String("digest-tables", "", "comma separated tables to hash")
+		digMax    = fs.Int64("digest-max-bytes", 0, "skip hashing tables bigger than this")
+		quiet     = fs.Bool("quiet", false, "only print the summary")
+	)
+	fs.Usage = func() { fmt.Fprint(os.Stderr, usage) }
+	_ = fs.Parse(args)
+
+	if *dsn == "" {
+		fmt.Fprintln(os.Stderr, "sparekeydb capture: --dsn is required")
+		return 2
+	}
+
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	ctx, cancel := context.WithTimeout(ctx, 2*time.Hour)
+	defer cancel()
+
+	logf := func(format string, a ...any) {
+		if *quiet {
+			return
+		}
+		fmt.Fprintf(os.Stderr, "sparekeydb: "+format+"\n", a...)
+	}
+
+	m, err := core.Capture(ctx, *dsn, core.CaptureOptions{
+		Digests:        *digests,
+		DigestTables:   splitList(*digTables),
+		DigestMaxBytes: *digMax,
+		Logf:           logf,
+	})
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "sparekeydb capture: %v\n", err)
+		return 2
+	}
+	if err := m.Save(*out); err != nil {
+		fmt.Fprintf(os.Stderr, "sparekeydb capture: %v\n", err)
+		return 2
+	}
+	fmt.Printf("captured %s -> %s\n", m.Summary(), *out)
+	return 0
+}
+
+func cmdRun(args []string) int {
+	fs := flag.NewFlagSet("run", flag.ExitOnError)
+	var (
+		dump     = fs.String("dump", "", "dump to test")
+		manifest = fs.String("manifest", "", "manifest from capture")
+		require  = fs.Bool("require-manifest", false, "treat a missing manifest as a failure")
+		target   = fs.String("target", "docker", "docker or local")
+		image    = fs.String("image", "postgres:16", "Postgres image")
+		dsn      = fs.String("dsn", "", "server for the local target")
+		jsonOut  = fs.String("json", "", "JSON report path")
+		htmlOut  = fs.String("html", "", "HTML report path")
+		checksum = fs.String("checksum-tables", "", "comma separated tables")
+		noSum    = fs.Bool("no-checksum", false, "skip data checksums")
+		jobs     = fs.Int("jobs", 1, "pg_restore --jobs")
+		timeout  = fs.Duration("timeout", 15*time.Minute, "whole drill timeout")
+		keep     = fs.Bool("keep-container", false, "leave the container running")
+		preserve = fs.Bool("preserve-owner", false, "restore ownership and ACLs")
+		quiet    = fs.Bool("quiet", false, "only print the verdict")
+	)
+	var ignore stringList
+	fs.Var(&ignore, "ignore-error", "regex for an error to accept (repeatable)")
+	fs.Usage = func() { fmt.Fprint(os.Stderr, usage) }
+	_ = fs.Parse(args)
+
+	if *dump == "" {
+		fmt.Fprintln(os.Stderr, "sparekeydb run: --dump is required")
+		return 2
+	}
+
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	ctx, cancel := context.WithTimeout(ctx, *timeout)
+	defer cancel()
+
+	logf := func(format string, a ...any) {
+		if *quiet {
+			return
+		}
+		fmt.Fprintf(os.Stderr, "sparekeydb: "+format+"\n", a...)
+	}
+
+	rep, err := core.RunDrill(ctx, core.Options{
+		DumpPath:        *dump,
+		TargetKind:      *target,
+		Image:           *image,
+		DSN:             *dsn,
+		JSONPath:        *jsonOut,
+		HTMLPath:        *htmlOut,
+		ManifestPath:    *manifest,
+		RequireManifest: *require,
+		IgnoreErrors:    ignore,
+		ChecksumTables:  splitList(*checksum),
+		NoChecksum:      *noSum,
+		Jobs:            *jobs,
+		Timeout:         *timeout,
+		KeepContainer:   *keep,
+		PreserveOwner:   *preserve,
+		Logf:            logf,
+	})
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "sparekeydb: %v\n", err)
+		return 2
+	}
+
+	if err := core.WriteReports(rep, *jsonOut, *htmlOut); err != nil {
+		fmt.Fprintf(os.Stderr, "sparekeydb: could not write the report: %v\n", err)
+		if rep.Run.ExitCode == 0 {
+			return 2
+		}
+	}
+
+	printSummary(rep, *quiet)
+	return rep.Run.ExitCode
+}
+
+func printSummary(rep *core.Report, quiet bool) {
+	label := resultLabel(rep.Run.Result)
+	fmt.Printf("%-16s %s  restore %s  verify %s\n", label, baseName(rep.Dump.Path),
+		ms(rep.Timing.RestoreMS), ms(rep.Timing.VerifyMS))
+	if !quiet {
+		for _, r := range rep.Run.FailureReasons {
+			code := r.Code
+			if r.Severity == core.SevWarn {
+				code += " (warning)"
+			}
+			fmt.Printf("  %-32s %s\n", code, r.Message)
+		}
+		for _, c := range rep.Verification.Checks {
+			if c.Status == core.StatusSkip {
+				continue
+			}
+			fmt.Printf("  %-6s %s\n", c.Status, c.Title)
+		}
+		if rep.Run.Completeness == core.CompletenessUnverified {
+			fmt.Printf("  completeness unverified: no manifest was supplied.\n")
+			fmt.Printf("  run `sparekeydb capture` against the source before pg_dump to prove the dump is complete.\n")
+		}
+	}
+	if rep.Artifacts.JSON != "" {
+		fmt.Printf("  json %s\n  html %s\n", rep.Artifacts.JSON, rep.Artifacts.HTML)
+	}
+}
+
+func resultLabel(result string) string {
+	switch result {
+	case core.ResultPass:
+		return "PASS"
+	case core.ResultPassUnverified:
+		return "PASS UNVERIFIED"
+	case core.ResultFail:
+		return "FAIL"
+	default:
+		return "COULD NOT RUN"
+	}
+}
+
+func ms(v int64) string {
+	switch {
+	case v < 1000:
+		return fmt.Sprintf("%dms", v)
+	case v < 60000:
+		return fmt.Sprintf("%.1fs", float64(v)/1000)
+	default:
+		return fmt.Sprintf("%dm%ds", v/60000, (v%60000)/1000)
+	}
+}
+
+func baseName(p string) string {
+	if i := strings.LastIndexAny(p, "/\\"); i >= 0 {
+		return p[i+1:]
+	}
+	return p
+}

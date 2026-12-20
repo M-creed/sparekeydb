@@ -1,0 +1,287 @@
+{
+  "schema_version": "1.1",
+  "run": {
+    "id": "sk-20261220T211727Z-5f426d",
+    "started_at": "2026-12-20T21:17:27Z",
+    "finished_at": "2026-12-20T21:17:27Z",
+    "duration_ms": 554,
+    "result": "fail",
+    "exit_code": 1,
+    "completeness": "verified",
+    "failure_reasons": [
+      {
+        "code": "restore.errors",
+        "severity": "fail",
+        "message": "the restore reported 1 error that is not on the ignore list",
+        "detail": "FK CONSTRAINT order_items order_items_order_id_fkey: insert or update on table \"order_items\" violates foreign key constraint \"order_items_order_id_fkey\"",
+        "check": "restore.stderr",
+        "object": "FK CONSTRAINT order_items order_items_order_id_fkey"
+      },
+      {
+        "code": "verify.rowcount_mismatch",
+        "severity": "fail",
+        "message": "1 of 5 tables has a different row count than the source",
+        "detail": "public.orders 5000 vs 0",
+        "check": "verify.rowcounts"
+      },
+      {
+        "code": "verify.checksum_mismatch",
+        "severity": "fail",
+        "message": "1 of 5 tables has different data than the source",
+        "detail": "public.orders",
+        "check": "verify.checksums",
+        "object": "public.orders"
+      },
+      {
+        "code": "verify.constraints_invalid",
+        "severity": "fail",
+        "message": "the restored database is missing indexes or constraints the dump contains",
+        "detail": "1 index or constraint in the dump did not land: constraint order_items_order_id_fkey",
+        "check": "verify.constraints"
+      }
+    ]
+  },
+  "environment": {
+    "tool_version": "0.1.0",
+    "go_version": "go1.26.6",
+    "os": "linux",
+    "arch": "amd64",
+    "cpus": 1,
+    "memory_bytes": 2089766912,
+    "pg_client_version": "pg_restore (PostgreSQL) 14.25 (Ubuntu 14.25-0ubuntu0.22.04.2)",
+    "pg_restore_path": "/usr/bin/pg_restore"
+  },
+  "manifest": {
+    "path": "/tmp/reports/example-manifest.json",
+    "captured_at": "2026-12-20T21:17:25Z",
+    "source_version": "14.25 (Ubuntu 14.25-0ubuntu0.22.04.2)",
+    "database": "sk_src",
+    "tables": 5,
+    "rows_total": 18530,
+    "has_digests": true
+  },
+  "dump": {
+    "path": "test/fixtures/fk-broken.dump",
+    "size_bytes": 64766,
+    "sha256": "bff2a69f8f4029b930129db769903ad8961e061362d18325d7beb0f538f71f76",
+    "format": "custom",
+    "compression": "gzip",
+    "dumped_from_version": "14.25 (Ubuntu 14.25-0ubuntu0.22.04.2)",
+    "dumped_by_version": "14.25 (Ubuntu 14.25-0ubuntu0.22.04.2)",
+    "dump_date": "2026-12-20 23:17:06 EET",
+    "archive_version": "1.14.0",
+    "toc": {
+      "entries_total": 38,
+      "tables": 5,
+      "sequences": 3,
+      "extensions": [
+        "pgcrypto"
+      ],
+      "schemas": [
+        "reporting"
+      ],
+      "large_objects": 0,
+      "functions": 0,
+      "indexes": 2
+    },
+    "expected_source": "manifest",
+    "expected": {
+      "tables": 5,
+      "rows_by_table": {
+        "public.audit": 300,
+        "public.order_items": 12000,
+        "public.orders": 5000,
+        "public.users": 1200,
+        "reporting.daily_totals": 30
+      },
+      "rows_total": 18530
+    }
+  },
+  "target": {
+    "engine": "local",
+    "host": "127.0.0.1",
+    "port": 55432,
+    "database": "sparekeydb_68dccd5e",
+    "server_version": "14.25 (Ubuntu 14.25-0ubuntu0.22.04.2)",
+    "startup_ms": 55,
+    "kept": false
+  },
+  "restore": {
+    "started_at": "2026-12-20T21:17:27Z",
+    "duration_ms": 46,
+    "command": [
+      "pg_restore",
+      "-d",
+      "postgres://postgres@127.0.0.1:55432/sparekeydb_68dccd5e",
+      "--no-owner",
+      "--no-acl",
+      "test/fixtures/fk-broken.dump"
+    ],
+    "exit_code": 1,
+    "status": "failed",
+    "jobs": 1,
+    "stderr_bytes": 552,
+    "errors_total": 1,
+    "errors_ignored": 0,
+    "warnings_total": 1,
+    "errors": [
+      {
+        "line_no": 3,
+        "code": "pg_restore.error",
+        "object": "FK CONSTRAINT order_items order_items_order_id_fkey",
+        "message": "insert or update on table \"order_items\" violates foreign key constraint \"order_items_order_id_fkey\"",
+        "raw": "pg_restore: error: could not execute query: ERROR:  insert or update on table \"order_items\" violates foreign key constraint \"order_items_order_id_fkey\"",
+        "ignored": false
+      }
+    ]
+  },
+  "verification": {
+    "started_at": "2026-12-20T21:17:27Z",
+    "duration_ms": 318,
+    "summary": {
+      "pass": 5,
+      "warn": 1,
+      "fail": 3,
+      "skip": 0,
+      "total": 9
+    },
+    "checks": [
+      {
+        "id": "verify.connect",
+        "title": "The restored database accepts queries",
+        "status": "pass",
+        "expected": "SELECT 1",
+        "actual": "1",
+        "detail": "",
+        "items": [],
+        "duration_ms": 21
+      },
+      {
+        "id": "verify.version",
+        "title": "Dump version is compatible with the restore server",
+        "status": "pass",
+        "expected": "dump 14.25 \u003c= server 14.25",
+        "actual": "dump 14.25, server 14.25",
+        "detail": "same major version",
+        "items": [],
+        "duration_ms": 20
+      },
+      {
+        "id": "verify.tables",
+        "title": "Every table the source had exists after restore",
+        "status": "pass",
+        "expected": 5,
+        "actual": 5,
+        "unit": "tables",
+        "detail": "all 5 tables from the source are present",
+        "items": [],
+        "duration_ms": 22
+      },
+      {
+        "id": "verify.rowcounts",
+        "title": "Row counts match the source",
+        "status": "fail",
+        "expected": 18530,
+        "actual": 13530,
+        "unit": "rows",
+        "detail": "1 of 5 tables has a different row count than the source",
+        "items": [
+          {
+            "table": "public.orders",
+            "expected": 5000,
+            "actual": 0,
+            "delta": -5000,
+            "status": "fail"
+          }
+        ],
+        "duration_ms": 23
+      },
+      {
+        "id": "verify.sequences",
+        "title": "Sequence positions match the source",
+        "status": "pass",
+        "expected": 3,
+        "actual": 3,
+        "unit": "sequences",
+        "detail": "all 3 sequence positions match the source",
+        "items": [],
+        "duration_ms": 22
+      },
+      {
+        "id": "verify.extensions",
+        "title": "Every extension the source had is installed",
+        "status": "pass",
+        "expected": [
+          "pgcrypto",
+          "plpgsql"
+        ],
+        "actual": [
+          "pgcrypto",
+          "plpgsql"
+        ],
+        "detail": "2 extensions from the source are installed",
+        "items": [],
+        "duration_ms": 20
+      },
+      {
+        "id": "verify.checksums",
+        "title": "Table data matches the source",
+        "status": "fail",
+        "expected": "sha256 of sorted COPY rows",
+        "actual": "4 of 5 tables match",
+        "detail": "1 of 5 tables has different data than the source",
+        "items": [
+          {
+            "table": "public.orders",
+            "algorithm": "sha256-copy-sorted",
+            "expected": "b60f498e8863358d06b1d516870b16a7f3e62f2410b0b217118f22bb54512d4b",
+            "actual": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "rows": 5000,
+            "status": "fail"
+          }
+        ],
+        "duration_ms": 104
+      },
+      {
+        "id": "verify.constraints",
+        "title": "Constraints and indexes are valid after restore",
+        "status": "fail",
+        "expected": "0 invalid, 2 indexes and 8 constraints present",
+        "actual": "0 invalid indexes, 0 unvalidated constraints, 1 missing",
+        "detail": "1 index or constraint in the dump did not land: constraint order_items_order_id_fkey",
+        "items": [
+          {
+            "table": "constraint order_items_order_id_fkey",
+            "status": "fail"
+          }
+        ],
+        "duration_ms": 60
+      },
+      {
+        "id": "verify.completeness",
+        "title": "The dump held everything the source database had",
+        "status": "warn",
+        "expected": "manifest captured 2026-12-20T21:17:25Z",
+        "actual": "5 tables, 18530 rows, 3 sequences",
+        "detail": "the manifest was captured after the dump was taken, so its counts may include rows the dump cannot have",
+        "items": [],
+        "duration_ms": 0
+      }
+    ]
+  },
+  "timing": {
+    "restore_ms": 46,
+    "verify_ms": 318,
+    "total_ms": 554,
+    "note": "restore_ms covers the restore process alone; verify_ms covers every check after it"
+  },
+  "artifacts": {
+    "json": "docs/examples/fail-constraint.json",
+    "html": "docs/examples/fail-constraint.html"
+  },
+  "notes": [
+    "completeness was checked against a manifest captured at 2026-12-20T21:17:25Z",
+    "ownership and ACLs were not restored (--no-owner --no-acl); pass --preserve-owner to include them",
+    "checksums compare 5 tables against the manifest's digests"
+  ]
+}
