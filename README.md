@@ -1,3 +1,5 @@
+<p align="center"><img src="logo.svg" width="96" alt="SpareKeyDB"></p>
+
 # SpareKeyDB
 
 **Verify the backup on your disk. No account. No cloud. Your data never leaves your machine.**
