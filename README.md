@@ -12,6 +12,8 @@ sparekeydb run --dump prod-2026-12-20.dump --target docker --image postgres:16
 
 Generated locally. No data left this machine.
 
+New to SpareKeyDB? [Read the explainer](docs/ABOUT.md): what it proves, how it works, and what it does not claim.
+
 ## Why it exists
 
 `pg_restore` exiting 0 does not mean your backup is good. It means it did not fail on the objects it tried. A dump made with `--exclude-table-data`, a truncated file, a missing extension or a role that does not exist on the target can all leave you with a database that looks restored and is not.
