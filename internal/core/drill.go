@@ -1075,7 +1075,19 @@ func WriteReports(rep *Report, jsonPath, htmlPath string) error {
 	// disk and the JSON embedded in the page are the same document. A path is
 	// cleared again only if writing it failed, so a summary never points at a
 	// path that was never written.
-	rep.Artifacts = Artifacts{JSON: jsonPath, HTML: htmlPath}
+	// The HTML page is written first, so the JSON that names it is only written
+	// when the page is actually on disk. Writing the JSON first let it name an
+	// HTML file whose render or write then failed, and the summary repeated the
+	// claim to the reader.
+	rep.Artifacts = Artifacts{JSON: jsonPath}
+	html, herr := RenderHTML(rep)
+	if herr == nil {
+		if werr := os.WriteFile(htmlPath, []byte(html), 0o644); werr == nil {
+			rep.Artifacts.HTML = htmlPath
+		} else {
+			herr = werr
+		}
+	}
 	b, err := json.MarshalIndent(rep, "", "  ")
 	if err != nil {
 		return err
@@ -1084,14 +1096,5 @@ func WriteReports(rep *Report, jsonPath, htmlPath string) error {
 		rep.Artifacts.JSON = ""
 		return err
 	}
-	html, err := RenderHTML(rep)
-	if err != nil {
-		rep.Artifacts.HTML = ""
-		return err
-	}
-	if err := os.WriteFile(htmlPath, []byte(html), 0o644); err != nil {
-		rep.Artifacts.HTML = ""
-		return err
-	}
-	return nil
+	return herr
 }
