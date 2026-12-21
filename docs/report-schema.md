@@ -298,7 +298,7 @@ username, no paths outside the dump and the artifacts.
 
 | field | meaning |
 | --- | --- |
-| `path`, `size_bytes`, `sha256` | The file, hashed before the restore. The hash ties the report to one file. |
+| `path`, `size_bytes`, `sha256` | The file, hashed before the restore. The hash ties the report to one file. When the file could not be read at all, `path` still names it and `size_bytes` is its size on disk when the file can be stat'ed; `sha256` stays empty because nothing was hashed. |
 | `format` | `custom`, `directory`, `tar`, `plain`. Detected from the bytes. |
 | `compression` | `none`, `gzip`, `lz4`, `zstd`, `unknown`. |
 | `dumped_from_version` / `dumped_by_version` | Server and pg_dump versions from the archive header. |
@@ -318,7 +318,7 @@ accepted connection), `kept` (true when `--keep-container` left it running).
 
 | field | meaning |
 | --- | --- |
-| `started_at`, `duration_ms` | The restore's own clock. Nothing else is inside this number. |
+| `started_at`, `duration_ms` | The restore's own clock. Nothing else is inside this number. `started_at` is an empty string and `duration_ms` is 0 when the restore never started (`status` `not_run`), because no clock ever ran. |
 | `command` | The exact argv, password redacted to `****`. |
 | `exit_code` | `pg_restore`'s exit status, or `-1` if it did not exit normally. A plain SQL dump is replayed with `ON_ERROR_STOP=0`, so `psql` exits 0 however many errors it printed; when errors were parsed and the command still exited 0, `exit_code` is recorded as 1 and a note says why, so the code never disagrees with `status`. |
 | `status` | `clean`, `errors_ignored`, `failed`, `timeout`, `not_run`. |
