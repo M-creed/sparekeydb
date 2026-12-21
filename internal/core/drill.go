@@ -475,9 +475,13 @@ func (d *drill) execute(ctx context.Context) {
 		if !d.opts.PreserveOwner {
 			detail += "; ownership was not restored (--no-owner --no-acl), so pg_restore reported nothing about them. Pass --preserve-owner to restore ownership and see the errors"
 		}
+		// The count comes from object owners. A role named only in a grant is
+		// not in it, and the sentence may not read as if it had covered every
+		// role the dump mentions.
 		rep.AddReason("restore.roles_missing", SevWarn,
-			fmt.Sprintf("the dump's objects belong to %d %s the target does not have", len(missing), plural(len(missing), "role", "roles")),
-			detail, "restore", "")
+			fmt.Sprintf("the dump's objects belong to %d %s the target does not have (counted from object owners; roles named only in grants are not included)",
+				len(missing), plural(len(missing), "role", "roles")),
+			detail+"; the roles counted here are the ones named as object owners in the dump", "restore", "")
 	}
 
 	// 7. Verification, timed separately.
