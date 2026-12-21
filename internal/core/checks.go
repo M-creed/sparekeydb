@@ -553,44 +553,70 @@ func (c *Checker) checkRowCountsInner(ctx context.Context) (Check, []Reason) {
 	for _, m := range mismatches {
 		ch.Items = append(ch.Items, m)
 	}
-	if len(uncounted) > 0 {
-		// Each uncounted table gets a line saying what it was compared with, so
-		// the detail never reads as if nothing was looked at.
-		var sides []string
-		var unmatched []string
-		for _, table := range uncounted {
-			if _, ok := c.DumpRows[table]; ok {
-				sides = append(sides, fmt.Sprintf("%s: no expected count in the manifest, so the %d restored rows were compared with the dump", table, actual[stripQuotes(table)]))
-				continue
-			}
-			if _, ok := c.DumpRows[stripQuotes(table)]; ok {
-				sides = append(sides, fmt.Sprintf("%s: no expected count in the manifest, so the %d restored rows were compared with the dump", table, actual[stripQuotes(table)]))
-				continue
-			}
+	// A table the manifest does not count is still compared with what the dump
+	// itself says it holds. Those two numbers are the restore's own fidelity:
+	// if they disagree, the restore lost rows no matter what the manifest says,
+	// and that is a failure, not a warning.
+	var fidelity []RowCountItem
+	var sides []string
+	var unmatched []string
+	for _, table := range uncounted {
+		restored := actual[stripQuotes(table)]
+		dumpRows, ok := c.DumpRows[table]
+		if !ok {
+			dumpRows, ok = c.DumpRows[stripQuotes(table)]
+		}
+		switch {
+		case !ok:
 			unmatched = append(unmatched, table)
 			sides = append(sides, table+": no expected count in the manifest and none in the dump, not compared")
+		case dumpRows != restored:
+			fidelity = append(fidelity, RowCountItem{
+				Table: table, Expected: dumpRows, Actual: restored, Delta: restored - dumpRows, Status: StatusFail,
+			})
+			sides = append(sides, fmt.Sprintf("%s: the dump holds %d rows and the restored table has %d", table, dumpRows, restored))
+		default:
+			sides = append(sides, fmt.Sprintf("%s: no expected count in the manifest, so the %d restored rows were compared with the dump's own count and match", table, restored))
 		}
+	}
+	for _, f := range fidelity {
+		ch.Items = append(ch.Items, f)
+	}
+
+	// A measured mismatch outranks a table that could not be counted: the run
+	// proved something, and proof does not become a warning because another
+	// table was left uncounted.
+	if len(mismatches) > 0 || len(fidelity) > 0 {
+		ch.Status = StatusFail
+		ch.Detail = fmt.Sprintf("%d of %d %s %s a different row count than %s",
+			len(mismatches)+len(fidelity), compared, plural(compared, "table", "tables"),
+			haveHas(len(mismatches)+len(fidelity)), c.ref())
+		var bits []string
+		for _, m := range mismatches {
+			bits = append(bits, fmt.Sprintf("%s %d vs %d", m.Table, m.Expected, m.Actual))
+		}
+		for _, f := range fidelity {
+			bits = append(bits, fmt.Sprintf("%s the dump holds %d rows and the restored table has %d", f.Table, f.Expected, f.Actual))
+		}
+		reasons := []Reason{{Code: "verify.rowcount_mismatch", Severity: SevFail,
+			Message: ch.Detail, Detail: strings.Join(bits, "; "), Check: ch.ID}}
+		if len(uncounted) > 0 {
+			ch.Detail += "; " + strings.Join(sides, "; ")
+			reasons = append(reasons, uncountedReason(uncounted, c.ref(), len(unmatched) < len(uncounted)))
+		}
+		return ch, reasons
+	}
+	if len(uncounted) > 0 {
 		ch.Status = StatusSkip
 		ch.FailedToRun = true
 		ch.Detail = strings.Join(sides, "; ")
 		return ch, []Reason{uncountedReason(uncounted, c.ref(), len(unmatched) < len(uncounted))}
 	}
-	if len(mismatches) == 0 {
-		ch.Status = StatusPass
-		ch.Detail = fmt.Sprintf("%s%d %s %s %s row for row (%d %s)", allPrefix(compared),
-			compared, plural(compared, "table", "tables"), plural(compared, "matches", "match"), c.ref(),
-			expTotal, plural(int(expTotal), "row", "rows"))
-		return ch, nil
-	}
-	ch.Status = StatusFail
-	ch.Detail = fmt.Sprintf("%d of %d %s %s a different row count than %s",
-		len(mismatches), compared, plural(compared, "table", "tables"), haveHas(len(mismatches)), c.ref())
-	var bits []string
-	for _, m := range mismatches {
-		bits = append(bits, fmt.Sprintf("%s %d vs %d", m.Table, m.Expected, m.Actual))
-	}
-	return ch, []Reason{{Code: "verify.rowcount_mismatch", Severity: SevFail,
-		Message: ch.Detail, Detail: strings.Join(bits, "; "), Check: ch.ID}}
+	ch.Status = StatusPass
+	ch.Detail = fmt.Sprintf("%s%d %s %s %s row for row (%d %s)", allPrefix(compared),
+		compared, plural(compared, "table", "tables"), plural(compared, "matches", "match"), c.ref(),
+		expTotal, plural(int(expTotal), "row", "rows"))
+	return ch, nil
 }
 
 // uncountedTables names the tables the expectations know about but hold no row
@@ -617,20 +643,34 @@ func uncountedTables(exp *Expectations) []string {
 // tables they hold no count for: the rows were not compared, so the dump's
 // completeness is not proven.
 func uncountedReason(tables []string, ref string, comparedWithDump bool) Reason {
-	detail := strings.Join(tables, ", ") + "; a manifest without a per-table count cannot prove that table is complete"
+	// The sentence has to be true in both states: with a manifest the missing
+	// count is the manifest's, without one it is the dump's own data section.
+	detail := strings.Join(tables, ", ")
+	message := ""
+	if ref == "the source manifest" {
+		message = fmt.Sprintf("%d %s the manifest names %s no expected row count, so %s completeness is not proven",
+			len(tables), plural(len(tables), "table", "tables"), plural(len(tables), "has", "have"),
+			plural(len(tables), "its", "their"))
+		detail += "; a manifest without a per-table count cannot prove that table is complete"
+	} else {
+		message = fmt.Sprintf("%d %s the dump %s no row count for, so %s completeness is not proven",
+			len(tables), plural(len(tables), "table", "tables"), plural(len(tables), "carries", "carry"),
+			plural(len(tables), "its", "their"))
+		detail += "; the dump records no row count for that table, so nothing was compared for it"
+	}
 	if comparedWithDump {
 		detail += ", and where the dump had a count the rows were compared with the dump instead"
 	}
-	detail += "; capture the manifest again against the source"
+	if ref == "the source manifest" {
+		detail += "; capture the manifest again against the source"
+	}
 	return Reason{
 		Code:     "verify.rowcounts_uncounted",
 		Severity: SevWarn,
-		Message: fmt.Sprintf("%d %s the manifest names %s no expected row count, so %s completeness is not proven",
-			len(tables), plural(len(tables), "table", "tables"), plural(len(tables), "has", "have"),
-			plural(len(tables), "its", "their")),
-		Detail: detail,
-		Check:  "verify.rowcounts",
-		Object: strings.Join(tables, ", "),
+		Message:  message,
+		Detail:   detail,
+		Check:    "verify.rowcounts",
+		Object:   strings.Join(tables, ", "),
 	}
 }
 

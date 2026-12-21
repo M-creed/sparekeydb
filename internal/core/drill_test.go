@@ -558,9 +558,9 @@ func TestManifestWithOneCountedTableStillNamesTheOther(t *testing.T) {
 	}
 	// The fake dump holds only public.t, so public.other is also a missing
 	// table and the run fails for that reason. What this test pins is that the
-	// uncounted table is named, and that the run does not pass.
-	if rep.Run.Result == ResultPass {
-		t.Fatalf("verdict = %s, want anything but a clean pass", rep.Run.Result)
+	// uncounted table is named and that a missing table stays a failure.
+	if rep.Run.Result != ResultFail || rep.Run.ExitCode != 1 {
+		t.Fatalf("verdict = %s exit %d, want fail exit 1", rep.Run.Result, rep.Run.ExitCode)
 	}
 }
 
