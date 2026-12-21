@@ -17,6 +17,7 @@ import (
 	"fmt"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"strings"
 	"syscall"
 	"time"
@@ -53,7 +54,7 @@ run options:
   --no-checksum           skip data checksums
   --jobs N                pg_restore --jobs (default 1)
   --timeout DURATION      whole drill timeout (default 15m)
-  --keep-container        leave the container running for inspection
+  --keep-container        leave the container running for inspection (docker target only)
   --preserve-owner        restore ownership and ACLs instead of --no-owner --no-acl
   --expect-database NAME  fail unless the dump records this database name
   --quiet                 only print the verdict
@@ -179,6 +180,13 @@ func cmdRun(args []string) int {
 		fmt.Fprintln(os.Stderr, "sparekeydb run: --dump is required")
 		return 2
 	}
+	// A flag that cannot mean anything is refused here, by name, instead of
+	// reaching pg_restore or the scheduler and failing somewhere that does not
+	// say which flag was wrong.
+	if bad := badRunFlags(*target, *image, *jobs, *timeout, *jsonOut, *htmlOut); bad != "" {
+		fmt.Fprintln(os.Stderr, "sparekeydb run: "+bad)
+		return 2
+	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -298,4 +306,38 @@ func baseName(p string) string {
 		return p[i+1:]
 	}
 	return p
+}
+
+// badRunFlags names the first flag whose value cannot work, or "" when they all
+// can. Each message names the flag so the reader does not have to guess.
+func badRunFlags(target, image string, jobs int, timeout time.Duration, jsonOut, htmlOut string) string {
+	switch target {
+	case "docker", "local":
+	default:
+		return fmt.Sprintf("--target %q is not one of docker, local", target)
+	}
+	if strings.TrimSpace(image) == "" {
+		return "--image is empty; give a Postgres image tag such as postgres:16"
+	}
+	if jobs < 1 {
+		return fmt.Sprintf("--jobs %d is below 1; pg_restore needs at least one job", jobs)
+	}
+	if timeout <= 0 {
+		return fmt.Sprintf("--timeout %s is not positive; give a duration such as 15m", timeout)
+	}
+	if jsonOut != "" && htmlOut != "" && samePath(jsonOut, htmlOut) {
+		return fmt.Sprintf("--json and --html both point at %s; one would overwrite the other", jsonOut)
+	}
+	return ""
+}
+
+// samePath compares two output paths after cleaning them, so ./a.json and
+// a.json are the same file.
+func samePath(a, b string) bool {
+	ca, err1 := filepath.Abs(a)
+	cb, err2 := filepath.Abs(b)
+	if err1 != nil || err2 != nil {
+		return a == b
+	}
+	return ca == cb
 }
