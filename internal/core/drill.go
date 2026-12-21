@@ -299,6 +299,19 @@ func (d *drill) execute(ctx context.Context) {
 			return
 		}
 		d.manifest = m
+		// Record the manifest as soon as it loads: a run that stops on it (a
+		// wrong database, say) still had a manifest supplied, and the report
+		// must not say otherwise.
+		rep.Manifest = &ManifestInfo{
+			Path:          d.opts.ManifestPath,
+			CapturedAt:    m.CapturedAt,
+			SourceVersion: m.Source.ServerVersion,
+			Database:      m.Source.Database,
+			Tables:        len(m.Tables),
+			RowsTotal:     m.RowsTotal,
+			HasDigests:    len(m.Digests) > 0,
+			DigestSkipped: len(m.DigestSkipped),
+		}
 		exp = &Expectations{
 			Source:      "manifest",
 			Tables:      m.Tables,
@@ -326,16 +339,6 @@ func (d *drill) execute(ctx context.Context) {
 			return
 		}
 		rep.Run.Completeness = CompletenessVerified
-		rep.Manifest = &ManifestInfo{
-			Path:          d.opts.ManifestPath,
-			CapturedAt:    m.CapturedAt,
-			SourceVersion: m.Source.ServerVersion,
-			Database:      m.Source.Database,
-			Tables:        len(m.Tables),
-			RowsTotal:     m.RowsTotal,
-			HasDigests:    len(m.Digests) > 0,
-			DigestSkipped: len(m.DigestSkipped),
-		}
 		rep.Notes = append(rep.Notes, "completeness was checked against a manifest captured at "+orDash(m.CapturedAt))
 		if _, ok := parseLooseTime(m.CapturedAt); !ok {
 			// The ordering check needs a capture time it can read. A hand-made
