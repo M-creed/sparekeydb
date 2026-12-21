@@ -346,7 +346,7 @@ func TestChecksumTablesMatchingNothingWithoutManifest(t *testing.T) {
 	}
 	var sampled, empty bool
 	for _, n := range rep.Notes {
-		if strings.Contains(n, "no dump-side checksum for public.nope") {
+		if strings.Contains(n, "no table named public.nope in the dump, so it was not checksummed") {
 			sampled = true
 		}
 		if strings.Contains(n, "none of the tables named by --checksum-tables") {
@@ -354,7 +354,7 @@ func TestChecksumTablesMatchingNothingWithoutManifest(t *testing.T) {
 		}
 	}
 	if !sampled {
-		t.Errorf("no note says public.nope was not sampled: %v", rep.Notes)
+		t.Errorf("no note says public.nope is not in the dump: %v", rep.Notes)
 	}
 	if !empty {
 		t.Errorf("no note says the flag compared nothing: %v", rep.Notes)

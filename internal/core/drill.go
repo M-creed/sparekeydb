@@ -738,7 +738,7 @@ func (d *drill) checksumPlan(stats *StreamStats, dumpMajor, serverMajor int) ([]
 			if _, ok := stats.Checksum[n]; ok {
 				out = append(out, n)
 			} else {
-				d.rep.Notes = append(d.rep.Notes, "no dump-side checksum for "+n+", it was not sampled")
+				d.rep.Notes = append(d.rep.Notes, fmt.Sprintf("no table named %s in the dump, so it was not checksummed", n))
 			}
 		}
 		if len(out) == 0 {

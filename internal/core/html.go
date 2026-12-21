@@ -97,8 +97,13 @@ func RenderHTML(rep *Report) (string, error) {
 		// the headline now names the thing that is unproven and leaves
 		// completeness to the subline.
 		n := unprovenTableCount(rep)
-		v.Headline = fmt.Sprintf("%s restored in %s, but the contents of %d %s were not proven",
-			fileName, v.RestoreNum+v.RestoreUnit, n, plural(n, "table", "tables"))
+		if n == 1 {
+			v.Headline = fmt.Sprintf("%s restored in %s, but the contents of 1 table were not proven",
+				fileName, v.RestoreNum+v.RestoreUnit)
+		} else {
+			v.Headline = fmt.Sprintf("%s restored in %s, but the contents of %d tables were not proven",
+				fileName, v.RestoreNum+v.RestoreUnit, n)
+		}
 	case rep.Run.Result == ResultPassUnverified:
 		v.Headline = fmt.Sprintf("%s restored in %s, but completeness is unverified", fileName, v.RestoreNum+v.RestoreUnit)
 	default:
