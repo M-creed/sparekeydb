@@ -216,6 +216,14 @@ func TestUnverifiedWithAManifestSaysWhy(t *testing.T) {
 	r.Run.Result = ResultPassUnverified
 	r.Run.ExitCode = 3
 	r.Run.Completeness = CompletenessUnverified
+	// A run that was contradicted had a comparison that ran and failed. Leaving
+	// the check passing here would describe a state that cannot happen, and the
+	// subline would be tested against the wrong story.
+	for i := range r.Verification.Checks {
+		if r.Verification.Checks[i].ID == "verify.completeness" {
+			r.Verification.Checks[i].Status = StatusFail
+		}
+	}
 
 	out := render(t, r)
 	if strings.Contains(out, "completeness unverified (no manifest)") {
@@ -223,6 +231,27 @@ func TestUnverifiedWithAManifestSaysWhy(t *testing.T) {
 	}
 	if !strings.Contains(out, "did not match the manifest") {
 		t.Error("the page does not say the comparisons failed to match the manifest")
+	}
+
+	// A comparison that could not run is the other story, and it needs its own
+	// words: the page may not tell the reader the dump was contradicted when
+	// nothing compared it.
+	r3 := sampleReport()
+	r3.Run.Result = ResultPassUnverified
+	r3.Run.ExitCode = 3
+	r3.Run.Completeness = CompletenessUnverified
+	for i := range r3.Verification.Checks {
+		if r3.Verification.Checks[i].ID == "verify.completeness" {
+			r3.Verification.Checks[i].Status = StatusSkip
+			r3.Verification.Checks[i].FailedToRun = true
+		}
+	}
+	out3 := render(t, r3)
+	if !strings.Contains(out3, "a comparison could not be made") {
+		t.Error("the page does not say a comparison could not be made")
+	}
+	if strings.Contains(out3, "did not match the manifest") {
+		t.Error("the page says the comparisons disagreed, but none of them ran")
 	}
 
 	// And the other way round: with no manifest, the hint to capture one stays.

@@ -34,6 +34,15 @@ const (
 
 	CompletenessVerified   = "verified"
 	CompletenessUnverified = "unverified"
+
+	// The schema has one word for "not verified", and two opposite stories sit
+	// under it: a comparison ran and contradicted the manifest, or a comparison
+	// never ran. A sentence built from the enum alone tells one of them wrong,
+	// so callers ask for the outcome instead.
+	CompletenessOutcomeMatched    = "matched"
+	CompletenessOutcomeMismatch   = "mismatch"
+	CompletenessOutcomeNotRun     = "not_run"
+	CompletenessOutcomeNoManifest = "no_manifest"
 )
 
 type Report struct {
@@ -59,6 +68,27 @@ type RunInfo struct {
 	ExitCode       int      `json:"exit_code"`
 	Completeness   string   `json:"completeness"`
 	FailureReasons []Reason `json:"failure_reasons"`
+}
+
+// CompletenessOutcome says which of those stories this report tells.
+func (r *Report) CompletenessOutcome() string {
+	if r.Run.Completeness == CompletenessVerified {
+		return CompletenessOutcomeMatched
+	}
+	if r.Manifest == nil {
+		return CompletenessOutcomeNoManifest
+	}
+	for _, c := range r.Verification.Checks {
+		if c.ID != "verify.completeness" {
+			continue
+		}
+		if c.Status == StatusFail {
+			return CompletenessOutcomeMismatch
+		}
+	}
+	// A manifest was supplied, the check did not pass, and it did not fail: the
+	// comparison itself could not be made.
+	return CompletenessOutcomeNotRun
 }
 
 type Reason struct {

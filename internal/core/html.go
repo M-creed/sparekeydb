@@ -113,12 +113,13 @@ func RenderHTML(rep *Report) (string, error) {
 	// Say which kind of unverified this is: a run that had a manifest and was
 	// contradicted is not the same as one that never had a manifest.
 	completeness := "completeness verified against the manifest"
-	if rep.Run.Completeness != CompletenessVerified {
-		if rep.Manifest != nil {
-			completeness = "completeness unverified: the comparisons did not match the manifest"
-		} else {
-			completeness = "completeness unverified (no manifest)"
-		}
+	switch rep.CompletenessOutcome() {
+	case CompletenessOutcomeMismatch:
+		completeness = "completeness failed: the comparisons did not match the manifest"
+	case CompletenessOutcomeNotRun:
+		completeness = "completeness unverified: a comparison could not be made"
+	case CompletenessOutcomeNoManifest:
+		completeness = "completeness unverified (no manifest)"
 	}
 	v.Subline = fmt.Sprintf("%d %s, %d %s expected, restore %s, verification %s, %s",
 		rep.Dump.Expected.Tables, plural(rep.Dump.Expected.Tables, "table", "tables"),
