@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SpareKeyDB report sk-20261221T194950Z-ca51d3</title>
+<title>SpareKeyDB report sk-20261221T213454Z-3073bb</title>
 <style>
 :root{
   --bg:#07090d; --panel:#0c1017; --panel2:#0f151f;
@@ -211,27 +211,27 @@ details summary{cursor:pointer;color:var(--tx3);font-size:11.5px;margin-top:6px}
 <div class="wrap">
 
   <div class="bar">
-    <span class="brand">sparekeydb</span><span class="ver">0.1.6</span>
+    <span class="brand">sparekeydb</span><span class="ver">0.1.7</span>
     <span class="dot">/</span><span>report</span>
-    <span class="right"><span><span class="k">run</span> <span class="v">sk-20261221T194950Z-ca51d3</span></span><span><span class="k">started</span> <span class="v">2026-12-21T19:49:50Z</span></span></span>
+    <span class="right"><span><span class="k">run</span> <span class="v">sk-20261221T213454Z-3073bb</span></span><span><span class="k">started</span> <span class="v">2026-12-21T21:34:54Z</span></span></span>
   </div>
 
   <div class="hero fail">
     <div class="vcol">
       <div class="vbig">FAIL</div>
-      <div class="vmeta">9 checks · 5 pass · 4 fail</div>
+      <div class="vmeta">9 checks · 6 pass · 1 fail · 2 skipped</div>
     </div>
     <div>
       <h1>the restore reported 1 error that is not on the ignore list</h1>
-      <p class="vsub">5 tables, 18530 rows expected, restore 57 ms, verification 538 ms, completeness failed: the comparisons did not match the manifest</p>
+      <p class="vsub">5 tables, 13530 rows expected, restore 67 ms, verification 873 ms, completeness unverified (no manifest)</p>
       
     </div>
   </div>
 
   <div class="stats">
-    <div class="stat pri"><div class="l">RESTORE</div><div class="n">57<em>ms</em></div><div class="d">pg_restore, on its own</div></div>
-    <div class="stat"><div class="l">VERIFICATION</div><div class="n">538<em>ms</em></div><div class="d">all checks, after the restore</div></div>
-    <div class="stat"><div class="l">TOTAL</div><div class="n">852<em>ms</em></div><div class="d">every phase below, added up</div></div>
+    <div class="stat pri"><div class="l">RESTORE</div><div class="n">67<em>ms</em></div><div class="d">pg_restore, on its own</div></div>
+    <div class="stat"><div class="l">VERIFICATION</div><div class="n">873<em>ms</em></div><div class="d">all checks, after the restore</div></div>
+    <div class="stat"><div class="l">TOTAL</div><div class="n">1.2<em>s</em></div><div class="d">every phase below, added up</div></div>
   </div>
 
   
@@ -239,27 +239,21 @@ details summary{cursor:pointer;color:var(--tx3);font-size:11.5px;margin-top:6px}
   <div class="why">
     
     <div class="reason ">
-      <div class="code">manifest.after_dump &middot; verify.completeness &middot; warning</div>
-      <div class="msg">the manifest was captured after the dump</div>
-      <div class="detail">captured 2026-12-21T19:49:44Z, dump taken 2026-12-20 23:17:06 EET</div>
+      <div class="code">verify.check_skipped &middot; verification &middot; warning</div>
+      <div class="msg">1 check could not run</div>
+      <div class="detail">verify.rowcounts: public.orders: no expected count in the manifest and none in the dump, not compared; a verdict cannot rest on a check that never ran, so the run is restored but not proven</div>
+    </div>
+    
+    <div class="reason ">
+      <div class="code">verify.rowcounts_uncounted &middot; verify.rowcounts &middot; warning</div>
+      <div class="msg">1 table the dump carries no row count for, so its completeness is not proven</div>
+      <div class="detail">public.orders; the dump records no row count for that table, so nothing was compared for it</div>
     </div>
     
     <div class="reason fail">
       <div class="code">restore.errors &middot; restore.stderr</div>
       <div class="msg">the restore reported 1 error that is not on the ignore list</div>
       <div class="detail">FK CONSTRAINT order_items order_items_order_id_fkey: insert or update on table &#34;order_items&#34; violates foreign key constraint &#34;order_items_order_id_fkey&#34;</div>
-    </div>
-    
-    <div class="reason fail">
-      <div class="code">verify.rowcount_mismatch &middot; verify.rowcounts</div>
-      <div class="msg">1 of 5 compared tables have a different row count (1 against the source, 0 against the dump&#39;s own count)</div>
-      <div class="detail">public.orders 5000 vs 0</div>
-    </div>
-    
-    <div class="reason fail">
-      <div class="code">verify.checksum_mismatch &middot; verify.checksums</div>
-      <div class="msg">3 of 5 tables have different data than the source</div>
-      <div class="detail">public.orders, public.users, reporting.daily_totals</div>
     </div>
     
     <div class="reason fail">
@@ -282,27 +276,27 @@ details summary{cursor:pointer;color:var(--tx3);font-size:11.5px;margin-top:6px}
     <div class="k">taken</div><div class="v">2026-12-20 23:17:06 (dump host local time)</div>
     <div class="k">contains</div><div class="v">5 tables<span class="sep">&middot;</span>3 sequences<span class="sep">&middot;</span>2 indexes<span class="sep">&middot;</span>0 functions<span class="sep">&middot;</span>extensions pgcrypto</div>
     
-    <div class="k">compared against</div><div class="v">manifest <span class="nw">/tmp/ex/manifest.json</span>, captured 2026-12-21T19:49:44Z on sk_src, with data digests</div>
-    <div class="k">should land</div><div class="v">5 tables, 18530 rows (from the manifest)</div>
-    <div class="k">restored into</div><div class="v">local · PostgreSQL 14.25 · sparekeydb_0146c0e5</div>
+    <div class="k">compared against</div><div class="v">the dump's own contents <span class="dim">(no manifest, so completeness is unverified)</span></div>
+    <div class="k">should land</div><div class="v">5 tables, 13530 rows (from the dump)</div>
+    <div class="k">restored into</div><div class="v">local · PostgreSQL 14.25 · sparekeydb_6fb2f92e</div>
   </div>
 
   <div class="sh"><h2>Time</h2><span class="ln"></span></div>
   <div class="dg timing">
     
-    <div class="k">read the dump</div><div class="v">58 ms<span class="hint">hash, archive header, contents</span></div>
+    <div class="k">read the dump</div><div class="v">80 ms<span class="hint">hash, archive header, contents</span></div>
     
-    <div class="k">start the target</div><div class="v">65 ms<span class="hint">the server at --dsn</span></div>
+    <div class="k">start the target</div><div class="v">74 ms<span class="hint">the server at --dsn</span></div>
     
-    <div class="k">restore</div><div class="v">57 ms<span class="hint">pg_restore, on its own</span></div>
+    <div class="k">restore</div><div class="v">67 ms<span class="hint">pg_restore, on its own</span></div>
     
-    <div class="k">verification</div><div class="v">538 ms<span class="hint">9 checks</span></div>
+    <div class="k">verification</div><div class="v">873 ms<span class="hint">9 checks</span></div>
     
-    <div class="k">remove the target</div><div class="v">55 ms<span class="hint">container or scratch database</span></div>
+    <div class="k">remove the target</div><div class="v">60 ms<span class="hint">container or scratch database</span></div>
     
-    <div class="k">sparekeydb itself</div><div class="v">79 ms<span class="hint">process start, report assembly</span></div>
+    <div class="k">sparekeydb itself</div><div class="v">84 ms<span class="hint">process start, report assembly</span></div>
     
-    <div class="k tot">total</div><div class="v tot">852 ms<span class="hint">wall clock of the whole run</span></div>
+    <div class="k tot">total</div><div class="v tot">1.2 s<span class="hint">wall clock of the whole run</span></div>
     
   </div>
 
@@ -329,77 +323,57 @@ details summary{cursor:pointer;color:var(--tx3);font-size:11.5px;margin-top:6px}
           </td>
           <td class="ex exw">dump 14.25 &lt;= server 14.25</td>
           <td class="ac acw">dump 14.25, server 14.25</td>
-          <td class="tm tmw">27 ms</td>
+          <td class="tm tmw">70 ms</td>
         </tr>
       
         <tr class="">
           <td class="stw"><span class="tag p">pass</span></td>
-          <td class="ck">Every table the source had exists after restore<div class="r">all 5 tables from the source are present</div>
+          <td class="ck">Every table the dump had exists after restore<div class="r">all 5 tables from the dump are present</div>
             
           </td>
           <td class="ex exw">5</td>
           <td class="ac acw">5</td>
-          <td class="tm tmw">28 ms</td>
+          <td class="tm tmw">45 ms</td>
         </tr>
       
-        <tr class="fail">
-          <td class="stw"><span class="tag f">fail</span></td>
-          <td class="ck">Row counts match the source<div class="r">1 of 5 compared tables have a different row count (1 against the source, 0 against the dump&#39;s own count)</div>
-            
-            <details>
-              <summary>1 item</summary>
-              <div class="inner">
-                <table>
-                  <thead><tr><th>table</th><th>expected rows</th><th>actual rows</th><th>delta</th></tr></thead>
-                  <tbody><tr><td>public.orders</td><td>5000</td><td>0</td><td>-5000</td></tr></tbody>
-                </table>
-              </div>
-            </details>
+        <tr class="">
+          <td class="stw"><span class="tag s">SKIP</span></td>
+          <td class="ck">Row counts match the dump<div class="r">public.orders: no expected count in the manifest and none in the dump, not compared</div>
             
           </td>
-          <td class="ex exw">18530</td>
+          <td class="ex exw">13530</td>
           <td class="ac acw">13530</td>
-          <td class="tm tmw">59 ms</td>
+          <td class="tm tmw">140 ms</td>
         </tr>
       
         <tr class="">
           <td class="stw"><span class="tag p">pass</span></td>
-          <td class="ck">Sequence positions match the source<div class="r">all 3 sequence positions match the source</div>
+          <td class="ck">Sequence positions match the dump<div class="r">all 3 sequence positions match the dump</div>
             
           </td>
           <td class="ex exw">3</td>
           <td class="ac acw">3</td>
-          <td class="tm tmw">29 ms</td>
+          <td class="tm tmw">112 ms</td>
         </tr>
       
         <tr class="">
           <td class="stw"><span class="tag p">pass</span></td>
-          <td class="ck">Every extension the source had is installed<div class="r">2 extensions from the source are installed</div>
+          <td class="ck">Every extension the dump had is installed<div class="r">1 extension from the dump is installed</div>
             
           </td>
-          <td class="ex exw">pgcrypto, plpgsql</td>
-          <td class="ac acw">pgcrypto, plpgsql</td>
+          <td class="ex exw">pgcrypto</td>
+          <td class="ac acw">pgcrypto</td>
           <td class="tm tmw">27 ms</td>
         </tr>
       
-        <tr class="fail">
-          <td class="stw"><span class="tag f">fail</span></td>
-          <td class="ck">Table data matches the source<div class="r">3 of 5 tables have different data than the source</div>
-            
-            <details>
-              <summary>3 items</summary>
-              <div class="inner">
-                <table>
-                  <thead><tr><th>table</th><th>expected sha256</th><th>actual sha256</th><th>rows</th></tr></thead>
-                  <tbody><tr><td>public.orders</td><td>b60f498e8863358d...</td><td>e3b0c44298fc1c14...</td><td>5000</td></tr><tr><td>public.users</td><td>52dd17995307586c...</td><td>50c42ef4927a291a...</td><td>1200</td></tr><tr><td>reporting.daily_totals</td><td>b3a5fb160001218b...</td><td>2f80cc0d0604ff7d...</td><td>30</td></tr></tbody>
-                </table>
-              </div>
-            </details>
+        <tr class="">
+          <td class="stw"><span class="tag p">pass</span></td>
+          <td class="ck">Table data matches the dump<div class="r">3 tables match the dump byte for byte</div>
             
           </td>
           <td class="ex exw">sha256 of sorted COPY rows</td>
-          <td class="ac acw">2 of 5 tables match</td>
-          <td class="tm tmw">145 ms</td>
+          <td class="ac acw">3 of 3 tables match</td>
+          <td class="tm tmw">105 ms</td>
         </tr>
       
         <tr class="fail">
@@ -419,16 +393,16 @@ details summary{cursor:pointer;color:var(--tx3);font-size:11.5px;margin-top:6px}
           </td>
           <td class="ex exw">0 invalid, 2 indexes and 8 constraints present</td>
           <td class="ac acw">0 invalid indexes, 0 unvalidated constraints, 1 missing</td>
-          <td class="tm tmw">77 ms</td>
+          <td class="tm tmw">86 ms</td>
         </tr>
       
-        <tr class="fail">
-          <td class="stw"><span class="tag f">fail</span></td>
-          <td class="ck">The dump held everything the source database had<div class="r">the manifest was captured after the dump was taken, so its counts may include rows the dump cannot have; failed: verify.rowcounts fail, verify.checksums fail, verify.constraints fail</div>
+        <tr class="">
+          <td class="stw"><span class="tag s">SKIP</span></td>
+          <td class="ck">The dump held everything the source database had<div class="r">no manifest was supplied, so the restore was compared with the dump&#39;s own contents; that cannot show data the dump never had</div>
             
           </td>
-          <td class="ex exw">manifest captured 2026-12-21T19:49:44Z</td>
-          <td class="ac acw">5 tables, 18530 rows, 3 sequences</td>
+          <td class="ex exw">a manifest captured on the source before pg_dump</td>
+          <td class="ac acw">no manifest</td>
           <td class="tm tmw">0 ms</td>
         </tr>
       
@@ -456,20 +430,20 @@ details summary{cursor:pointer;color:var(--tx3);font-size:11.5px;margin-top:6px}
 
   
   <div class="sh"><h2>Notes</h2><span class="ln"></span></div>
-  <ul class="notes"><li><b>#</b><span>completeness was checked against a manifest captured at 2026-12-21T19:49:44Z</span></li><li><b>#</b><span>ownership and ACLs were not restored (--no-owner --no-acl); pass --preserve-owner to include them</span></li><li><b>#</b><span>checksums compare 5 tables against the manifest&#39;s digests</span></li></ul>
+  <ul class="notes"><li><b>#</b><span>no manifest was supplied: the restore was checked against the dump&#39;s own contents, which cannot show data the dump never had</span></li><li><b>#</b><span>ownership and ACLs were not restored (--no-owner --no-acl); pass --preserve-owner to include them</span></li><li><b>#</b><span>checksums cover 3 sampled tables: public.order_items, public.users, public.audit</span></li></ul>
   
 
   <div class="foot">
     <div class="meta">
-      <span>SpareKeyDB <span class="g">0.1.6</span></span>
-      <span>run <span class="v">sk-20261221T194950Z-ca51d3</span></span>
-      <span>started 2026-12-21T19:49:50Z</span>
+      <span>SpareKeyDB <span class="g">0.1.7</span></span>
+      <span>run <span class="v">sk-20261221T213454Z-3073bb</span></span>
+      <span>started 2026-12-21T21:34:54Z</span>
       <span>restore status <span class="v">failed</span></span>
     </div>
-    <div class="cmd"><span class="p">$ </span>pg_restore -d postgres://postgres@127.0.0.1:5433/sparekeydb_0146c0e5?sslmode=disable --no-owner --no-acl test/fixtures/fk-broken.dump</div>
+    <div class="cmd"><span class="p">$ </span>pg_restore -d postgres://postgres@127.0.0.1:5433/sparekeydb_6fb2f92e --no-owner --no-acl test/fixtures/fk-broken.dump</div>
     <div class="gen">Generated locally by SpareKeyDB. No data left this machine.</div>
   </div>
 </div>
-<script type="application/json" id="sparekeydb-report">{"schema_version":"1.1","run":{"id":"sk-20261221T194950Z-ca51d3","started_at":"2026-12-21T19:49:50Z","finished_at":"2026-12-21T19:49:51Z","duration_ms":852,"result":"fail","exit_code":1,"completeness":"unverified","failure_reasons":[{"code":"manifest.after_dump","severity":"warn","message":"the manifest was captured after the dump","detail":"captured 2026-12-21T19:49:44Z, dump taken 2026-12-20 23:17:06 EET","check":"verify.completeness"},{"code":"restore.errors","severity":"fail","message":"the restore reported 1 error that is not on the ignore list","detail":"FK CONSTRAINT order_items order_items_order_id_fkey: insert or update on table \"order_items\" violates foreign key constraint \"order_items_order_id_fkey\"","check":"restore.stderr","object":"FK CONSTRAINT order_items order_items_order_id_fkey"},{"code":"verify.rowcount_mismatch","severity":"fail","message":"1 of 5 compared tables have a different row count (1 against the source, 0 against the dump's own count)","detail":"public.orders 5000 vs 0","check":"verify.rowcounts"},{"code":"verify.checksum_mismatch","severity":"fail","message":"3 of 5 tables have different data than the source","detail":"public.orders, public.users, reporting.daily_totals","check":"verify.checksums","object":"public.orders, public.users, reporting.daily_totals"},{"code":"verify.constraints_invalid","severity":"fail","message":"the restored database is missing indexes or constraints the dump contains","detail":"1 index or constraint in the dump did not land: constraint order_items_order_id_fkey","check":"verify.constraints"}]},"environment":{"tool_version":"0.1.6","go_version":"go1.26.11","os":"linux","arch":"amd64","cpus":1,"memory_bytes":2089766912,"pg_client_version":"pg_restore (PostgreSQL) 14.25 (Ubuntu 14.25-0ubuntu0.22.04.2)","pg_restore_path":"/usr/bin/pg_restore"},"manifest":{"path":"/tmp/ex/manifest.json","captured_at":"2026-12-21T19:49:44Z","source_version":"14.25 (Ubuntu 14.25-0ubuntu0.22.04.2)","database":"sk_src","tables":5,"rows_total":18530,"has_digests":true},"dump":{"path":"test/fixtures/fk-broken.dump","size_bytes":64766,"sha256":"bff2a69f8f4029b930129db769903ad8961e061362d18325d7beb0f538f71f76","format":"custom","compression":"gzip","dumped_from_version":"14.25 (Ubuntu 14.25-0ubuntu0.22.04.2)","dumped_by_version":"14.25 (Ubuntu 14.25-0ubuntu0.22.04.2)","dump_date":"2026-12-20 23:17:06 (dump host local time)","archive_version":"1.14.0","toc":{"entries_total":38,"tables":5,"sequences":3,"extensions":["pgcrypto"],"schemas":["reporting"],"large_objects":0,"functions":0,"indexes":2},"expected_source":"manifest","expected":{"tables":5,"rows_by_table":{"public.audit":300,"public.order_items":12000,"public.orders":5000,"public.users":1200,"reporting.daily_totals":30},"rows_total":18530}},"target":{"engine":"local","host":"127.0.0.1","port":5433,"database":"sparekeydb_0146c0e5","server_version":"14.25 (Ubuntu 14.25-0ubuntu0.22.04.2)","startup_ms":65,"kept":false},"restore":{"started_at":"2026-12-21T19:49:50Z","duration_ms":57,"command":["pg_restore","-d","postgres://postgres@127.0.0.1:5433/sparekeydb_0146c0e5?sslmode=disable","--no-owner","--no-acl","test/fixtures/fk-broken.dump"],"exit_code":1,"status":"failed","jobs":1,"stderr_bytes":552,"errors_total":1,"errors_ignored":0,"warnings_total":1,"errors":[{"line_no":3,"code":"pg_restore.error","object":"FK CONSTRAINT order_items order_items_order_id_fkey","message":"insert or update on table \"order_items\" violates foreign key constraint \"order_items_order_id_fkey\"","raw":"pg_restore: error: could not execute query: ERROR:  insert or update on table \"order_items\" violates foreign key constraint \"order_items_order_id_fkey\"","ignored":false}]},"verification":{"started_at":"2026-12-21T19:49:50Z","duration_ms":538,"summary":{"pass":5,"warn":0,"fail":4,"skip":0,"total":9},"checks":[{"id":"verify.connect","title":"The restored database accepts queries","status":"pass","expected":"SELECT 1","actual":"1","detail":"","items":[],"duration_ms":27},{"id":"verify.version","title":"Dump version is compatible with the restore server","status":"pass","expected":"dump 14.25 \u003c= server 14.25","actual":"dump 14.25, server 14.25","detail":"same major version","items":[],"duration_ms":27},{"id":"verify.tables","title":"Every table the source had exists after restore","status":"pass","expected":5,"actual":5,"unit":"tables","detail":"all 5 tables from the source are present","items":[],"duration_ms":28},{"id":"verify.rowcounts","title":"Row counts match the source","status":"fail","expected":18530,"actual":13530,"unit":"rows","detail":"1 of 5 compared tables have a different row count (1 against the source, 0 against the dump's own count)","items":[{"table":"public.orders","expected":5000,"actual":0,"delta":-5000,"status":"fail"}],"duration_ms":59},{"id":"verify.sequences","title":"Sequence positions match the source","status":"pass","expected":3,"actual":3,"unit":"sequences","detail":"all 3 sequence positions match the source","items":[],"duration_ms":29},{"id":"verify.extensions","title":"Every extension the source had is installed","status":"pass","expected":["pgcrypto","plpgsql"],"actual":["pgcrypto","plpgsql"],"detail":"2 extensions from the source are installed","items":[],"duration_ms":27},{"id":"verify.checksums","title":"Table data matches the source","status":"fail","expected":"sha256 of sorted COPY rows","actual":"2 of 5 tables match","detail":"3 of 5 tables have different data than the source","items":[{"table":"public.orders","algorithm":"sha256-copy-sorted","expected":"b60f498e8863358d06b1d516870b16a7f3e62f2410b0b217118f22bb54512d4b","actual":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","rows":5000,"status":"fail"},{"table":"public.users","algorithm":"sha256-copy-sorted","expected":"52dd17995307586c3c259eb22be523b9754e67466c1fcbcfb3b34934c0b279e7","actual":"50c42ef4927a291ad12247fb2b177d51b51724bad78b1aac51d5a1a4b99e016e","rows":1200,"status":"fail"},{"table":"reporting.daily_totals","algorithm":"sha256-copy-sorted","expected":"b3a5fb160001218b789448df1095355da453d7c80f99137b3dd18575884db467","actual":"2f80cc0d0604ff7db40b22bf6e4488cc045b1f5717c2195866c045167b806755","rows":30,"status":"fail"}],"duration_ms":145},{"id":"verify.constraints","title":"Constraints and indexes are valid after restore","status":"fail","expected":"0 invalid, 2 indexes and 8 constraints present","actual":"0 invalid indexes, 0 unvalidated constraints, 1 missing","detail":"1 index or constraint in the dump did not land: constraint order_items_order_id_fkey","items":[{"table":"constraint order_items_order_id_fkey","status":"fail"}],"duration_ms":77},{"id":"verify.completeness","title":"The dump held everything the source database had","status":"fail","expected":"manifest captured 2026-12-21T19:49:44Z","actual":"5 tables, 18530 rows, 3 sequences","detail":"the manifest was captured after the dump was taken, so its counts may include rows the dump cannot have; failed: verify.rowcounts fail, verify.checksums fail, verify.constraints fail","items":[],"duration_ms":0}]},"timing":{"preflight_ms":58,"startup_ms":65,"restore_ms":57,"verify_ms":538,"cleanup_ms":55,"overhead_ms":79,"total_ms":852,"note":"each phase is timed on its own and rounded up to the nearest millisecond, so the phases can add up to more than total_ms by up to one millisecond per phase; overhead_ms is the part of the run that belongs to none of them (sparekeydb's own start, assembly of the report)"},"artifacts":{"json":"docs/examples/fail-constraint.json","html":""},"notes":["completeness was checked against a manifest captured at 2026-12-21T19:49:44Z","ownership and ACLs were not restored (--no-owner --no-acl); pass --preserve-owner to include them","checksums compare 5 tables against the manifest's digests"]}</script>
+<script type="application/json" id="sparekeydb-report">{"schema_version":"1.2","run":{"id":"sk-20261221T213454Z-3073bb","started_at":"2026-12-21T21:34:54Z","finished_at":"2026-12-21T21:34:55Z","duration_ms":1238,"result":"fail","exit_code":1,"completeness":"unverified","completeness_outcome":"no_manifest","failure_reasons":[{"code":"verify.check_skipped","severity":"warn","message":"1 check could not run","detail":"verify.rowcounts: public.orders: no expected count in the manifest and none in the dump, not compared; a verdict cannot rest on a check that never ran, so the run is restored but not proven","check":"verification"},{"code":"verify.rowcounts_uncounted","severity":"warn","message":"1 table the dump carries no row count for, so its completeness is not proven","detail":"public.orders; the dump records no row count for that table, so nothing was compared for it","check":"verify.rowcounts","object":"public.orders"},{"code":"restore.errors","severity":"fail","message":"the restore reported 1 error that is not on the ignore list","detail":"FK CONSTRAINT order_items order_items_order_id_fkey: insert or update on table \"order_items\" violates foreign key constraint \"order_items_order_id_fkey\"","check":"restore.stderr","object":"FK CONSTRAINT order_items order_items_order_id_fkey"},{"code":"verify.constraints_invalid","severity":"fail","message":"the restored database is missing indexes or constraints the dump contains","detail":"1 index or constraint in the dump did not land: constraint order_items_order_id_fkey","check":"verify.constraints"}]},"environment":{"tool_version":"0.1.7","go_version":"go1.26.11","os":"linux","arch":"amd64","cpus":1,"memory_bytes":2089766912,"pg_client_version":"pg_restore (PostgreSQL) 14.25 (Ubuntu 14.25-0ubuntu0.22.04.2)","pg_restore_path":"/usr/bin/pg_restore"},"dump":{"path":"test/fixtures/fk-broken.dump","size_bytes":64766,"sha256":"bff2a69f8f4029b930129db769903ad8961e061362d18325d7beb0f538f71f76","format":"custom","compression":"gzip","dumped_from_version":"14.25 (Ubuntu 14.25-0ubuntu0.22.04.2)","dumped_by_version":"14.25 (Ubuntu 14.25-0ubuntu0.22.04.2)","dump_date":"2026-12-20 23:17:06 (dump host local time)","archive_version":"1.14.0","toc":{"entries_total":38,"tables":5,"sequences":3,"extensions":["pgcrypto"],"schemas":["reporting"],"large_objects":0,"functions":0,"indexes":2},"expected_source":"dump","expected":{"tables":5,"rows_by_table":{"public.audit":300,"public.order_items":12000,"public.users":1200,"reporting.daily_totals":30},"rows_total":13530}},"target":{"engine":"local","host":"127.0.0.1","port":5433,"database":"sparekeydb_6fb2f92e","server_version":"14.25 (Ubuntu 14.25-0ubuntu0.22.04.2)","startup_ms":74,"kept":false},"restore":{"started_at":"2026-12-21T21:34:54Z","duration_ms":67,"command":["pg_restore","-d","postgres://postgres@127.0.0.1:5433/sparekeydb_6fb2f92e","--no-owner","--no-acl","test/fixtures/fk-broken.dump"],"exit_code":1,"status":"failed","jobs":1,"stderr_bytes":552,"errors_total":1,"errors_ignored":0,"warnings_total":1,"errors":[{"line_no":3,"code":"pg_restore.error","object":"FK CONSTRAINT order_items order_items_order_id_fkey","message":"insert or update on table \"order_items\" violates foreign key constraint \"order_items_order_id_fkey\"","raw":"pg_restore: error: could not execute query: ERROR:  insert or update on table \"order_items\" violates foreign key constraint \"order_items_order_id_fkey\"","ignored":false}]},"verification":{"started_at":"2026-12-21T21:34:54Z","duration_ms":873,"summary":{"pass":6,"warn":0,"fail":1,"skip":2,"total":9},"checks":[{"id":"verify.connect","title":"The restored database accepts queries","status":"pass","expected":"SELECT 1","actual":"1","detail":"","items":[],"duration_ms":27},{"id":"verify.version","title":"Dump version is compatible with the restore server","status":"pass","expected":"dump 14.25 \u003c= server 14.25","actual":"dump 14.25, server 14.25","detail":"same major version","items":[],"duration_ms":70},{"id":"verify.tables","title":"Every table the dump had exists after restore","status":"pass","expected":5,"actual":5,"unit":"tables","detail":"all 5 tables from the dump are present","items":[],"duration_ms":45},{"id":"verify.rowcounts","title":"Row counts match the dump","status":"skip","expected":13530,"actual":13530,"unit":"rows","detail":"public.orders: no expected count in the manifest and none in the dump, not compared","items":[],"duration_ms":140,"failed_to_run":true},{"id":"verify.sequences","title":"Sequence positions match the dump","status":"pass","expected":3,"actual":3,"unit":"sequences","detail":"all 3 sequence positions match the dump","items":[],"duration_ms":112},{"id":"verify.extensions","title":"Every extension the dump had is installed","status":"pass","expected":["pgcrypto"],"actual":["pgcrypto"],"detail":"1 extension from the dump is installed","items":[],"duration_ms":27},{"id":"verify.checksums","title":"Table data matches the dump","status":"pass","expected":"sha256 of sorted COPY rows","actual":"3 of 3 tables match","detail":"3 tables match the dump byte for byte","items":[],"duration_ms":105},{"id":"verify.constraints","title":"Constraints and indexes are valid after restore","status":"fail","expected":"0 invalid, 2 indexes and 8 constraints present","actual":"0 invalid indexes, 0 unvalidated constraints, 1 missing","detail":"1 index or constraint in the dump did not land: constraint order_items_order_id_fkey","items":[{"table":"constraint order_items_order_id_fkey","status":"fail"}],"duration_ms":86},{"id":"verify.completeness","title":"The dump held everything the source database had","status":"skip","expected":"a manifest captured on the source before pg_dump","actual":"no manifest","detail":"no manifest was supplied, so the restore was compared with the dump's own contents; that cannot show data the dump never had","items":[],"duration_ms":0}]},"timing":{"preflight_ms":80,"startup_ms":74,"restore_ms":67,"verify_ms":873,"cleanup_ms":60,"overhead_ms":84,"total_ms":1238,"note":"each phase is timed on its own and rounded up to the nearest millisecond, so the phases can add up to more than total_ms by up to one millisecond per phase; overhead_ms is the part of the run that belongs to none of them (sparekeydb's own start, assembly of the report)"},"artifacts":{"json":"docs/examples/fail-constraint.json","html":"docs/examples/fail-constraint.html"},"notes":["no manifest was supplied: the restore was checked against the dump's own contents, which cannot show data the dump never had","ownership and ACLs were not restored (--no-owner --no-acl); pass --preserve-owner to include them","checksums cover 3 sampled tables: public.order_items, public.users, public.audit"]}</script>
 </body>
 </html>

@@ -1,17 +1,18 @@
 {
-  "schema_version": "1.1",
+  "schema_version": "1.2",
   "run": {
-    "id": "sk-20261221T194948Z-d40887",
-    "started_at": "2026-12-21T19:49:48Z",
-    "finished_at": "2026-12-21T19:49:49Z",
-    "duration_ms": 782,
+    "id": "sk-20261221T213452Z-5178fa",
+    "started_at": "2026-12-21T21:34:52Z",
+    "finished_at": "2026-12-21T21:34:53Z",
+    "duration_ms": 876,
     "result": "pass_unverified",
     "exit_code": 3,
     "completeness": "unverified",
+    "completeness_outcome": "no_manifest",
     "failure_reasons": []
   },
   "environment": {
-    "tool_version": "0.1.6",
+    "tool_version": "0.1.7",
     "go_version": "go1.26.11",
     "os": "linux",
     "arch": "amd64",
@@ -21,14 +22,14 @@
     "pg_restore_path": "/usr/bin/pg_restore"
   },
   "dump": {
-    "path": "/tmp/ex/good.dump",
-    "size_bytes": 91235,
-    "sha256": "cf6bbd96507636da7e51eaffe5519e01dcaaac4822c747c5899624b9f7a5dfd1",
+    "path": "test/fixtures/good.dump",
+    "size_bytes": 91202,
+    "sha256": "04b357e11412ca1bad10b488c342e20f5b5fae63c813ecd30da334a3642a18e3",
     "format": "custom",
     "compression": "gzip",
     "dumped_from_version": "14.25 (Ubuntu 14.25-0ubuntu0.22.04.2)",
     "dumped_by_version": "14.25 (Ubuntu 14.25-0ubuntu0.22.04.2)",
-    "dump_date": "2026-12-21 21:49:44 (dump host local time)",
+    "dump_date": "2026-12-20 23:17:06 (dump host local time)",
     "archive_version": "1.14.0",
     "toc": {
       "entries_total": 39,
@@ -61,21 +62,21 @@
     "engine": "local",
     "host": "127.0.0.1",
     "port": 5433,
-    "database": "sparekeydb_0bda41c4",
+    "database": "sparekeydb_e6cf7e30",
     "server_version": "14.25 (Ubuntu 14.25-0ubuntu0.22.04.2)",
-    "startup_ms": 66,
+    "startup_ms": 74,
     "kept": false
   },
   "restore": {
-    "started_at": "2026-12-21T19:49:49Z",
-    "duration_ms": 66,
+    "started_at": "2026-12-21T21:34:52Z",
+    "duration_ms": 87,
     "command": [
       "pg_restore",
       "-d",
-      "postgres://postgres@127.0.0.1:5433/sparekeydb_0bda41c4?sslmode=disable",
+      "postgres://postgres@127.0.0.1:5433/sparekeydb_e6cf7e30",
       "--no-owner",
       "--no-acl",
-      "/tmp/ex/good.dump"
+      "test/fixtures/good.dump"
     ],
     "exit_code": 0,
     "status": "clean",
@@ -87,8 +88,8 @@
     "errors": []
   },
   "verification": {
-    "started_at": "2026-12-21T19:49:49Z",
-    "duration_ms": 457,
+    "started_at": "2026-12-21T21:34:53Z",
+    "duration_ms": 500,
     "summary": {
       "pass": 8,
       "warn": 0,
@@ -105,7 +106,7 @@
         "actual": "1",
         "detail": "",
         "items": [],
-        "duration_ms": 25
+        "duration_ms": 27
       },
       {
         "id": "verify.version",
@@ -115,7 +116,7 @@
         "actual": "dump 14.25, server 14.25",
         "detail": "same major version",
         "items": [],
-        "duration_ms": 25
+        "duration_ms": 26
       },
       {
         "id": "verify.tables",
@@ -126,7 +127,7 @@
         "unit": "tables",
         "detail": "all 5 tables from the dump are present",
         "items": [],
-        "duration_ms": 26
+        "duration_ms": 28
       },
       {
         "id": "verify.rowcounts",
@@ -137,7 +138,7 @@
         "unit": "rows",
         "detail": "all 5 tables match the dump row for row (18530 rows)",
         "items": [],
-        "duration_ms": 52
+        "duration_ms": 58
       },
       {
         "id": "verify.sequences",
@@ -148,7 +149,7 @@
         "unit": "sequences",
         "detail": "all 3 sequence positions match the dump",
         "items": [],
-        "duration_ms": 28
+        "duration_ms": 30
       },
       {
         "id": "verify.extensions",
@@ -162,7 +163,7 @@
         ],
         "detail": "1 extension from the dump is installed",
         "items": [],
-        "duration_ms": 25
+        "duration_ms": 29
       },
       {
         "id": "verify.checksums",
@@ -172,7 +173,7 @@
         "actual": "3 of 3 tables match",
         "detail": "3 tables match the dump byte for byte",
         "items": [],
-        "duration_ms": 87
+        "duration_ms": 94
       },
       {
         "id": "verify.constraints",
@@ -182,7 +183,7 @@
         "actual": "0 invalid indexes, 0 unvalidated constraints, 0 missing",
         "detail": "every index and constraint is valid",
         "items": [],
-        "duration_ms": 79
+        "duration_ms": 86
       },
       {
         "id": "verify.completeness",
@@ -197,13 +198,13 @@
     ]
   },
   "timing": {
-    "preflight_ms": 57,
-    "startup_ms": 66,
-    "restore_ms": 66,
-    "verify_ms": 457,
-    "cleanup_ms": 57,
-    "overhead_ms": 79,
-    "total_ms": 782,
+    "preflight_ms": 65,
+    "startup_ms": 74,
+    "restore_ms": 87,
+    "verify_ms": 500,
+    "cleanup_ms": 64,
+    "overhead_ms": 86,
+    "total_ms": 876,
     "note": "each phase is timed on its own and rounded up to the nearest millisecond, so the phases can add up to more than total_ms by up to one millisecond per phase; overhead_ms is the part of the run that belongs to none of them (sparekeydb's own start, assembly of the report)"
   },
   "artifacts": {
