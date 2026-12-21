@@ -626,8 +626,6 @@ func (c *Checker) checkRowCountsInner(ctx context.Context) (Check, []Reason) {
 		return absInt(mismatches[i].Delta) > absInt(mismatches[j].Delta)
 	})
 
-	ch.Expected = expTotal
-	ch.Actual = actTotal
 	for _, m := range mismatches {
 		ch.Items = append(ch.Items, m)
 	}
@@ -656,11 +654,28 @@ func (c *Checker) checkRowCountsInner(ctx context.Context) (Check, []Reason) {
 		default:
 			sides = append(sides, fmt.Sprintf("%s: no expected count in the manifest, so the %d restored %s compared with the dump's own count and %s",
 				table, restored, plural(int(restored), "row was", "rows were"), plural(int(restored), "matches", "match")))
+			// A table compared against the dump was compared, so its rows count
+			// towards the totals the report shows. They used to cover only the
+			// tables the manifest counts, which is a subset of the comparison
+			// the sentence beside them describes.
+			expTotal += dumpRows
+			actTotal += restored
 		}
 	}
 	for _, f := range fidelity {
 		ch.Items = append(ch.Items, f)
 	}
+	// The two totals are what the report shows as expected and actual rows, and
+	// a table compared against the dump's own count is a comparison the run
+	// made. Leaving it out of the totals made them describe a subset of the
+	// tables the sentence next to them counted.
+	for _, f := range fidelity {
+		expTotal += f.Expected
+		actTotal += f.Actual
+	}
+
+	ch.Expected = expTotal
+	ch.Actual = actTotal
 
 	// A measured mismatch outranks a table that could not be counted: the run
 	// proved something, and proof does not become a warning because another

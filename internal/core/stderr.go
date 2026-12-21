@@ -30,6 +30,7 @@ func MissingRoles(errs []RestoreError) []string {
 func ParseRestoreStderr(data []byte, ignores []*regexp.Regexp) (errs []RestoreError, warnings int) {
 	lines := strings.Split(strings.ReplaceAll(string(data), "\r\n", "\n"), "\n")
 	current := ""
+	lastErr := -1
 	for i, raw := range lines {
 		line := strings.TrimRight(raw, "\r")
 		if strings.TrimSpace(line) == "" {
@@ -37,6 +38,20 @@ func ParseRestoreStderr(data []byte, ignores []*regexp.Regexp) (errs []RestoreEr
 		}
 		if m := tocContextRe.FindStringSubmatch(line); m != nil {
 			current = strings.TrimSpace(m[1] + " " + m[2] + " " + m[3])
+			continue
+		}
+		// pg_restore prints the statement it could not run on the line after the
+		// error. A pg_restore from PostgreSQL 10 on prints no "from TOC entry"
+		// line at all, so without this the object field was empty on every error
+		// any supported pg_restore produces.
+		if strings.HasPrefix(line, "Command was:") {
+			if lastErr >= 0 && errs[lastErr].Object == "" {
+				cmd := strings.TrimSpace(strings.TrimPrefix(line, "Command was:"))
+				if len(cmd) > maxObjectLen {
+					cmd = cmd[:maxObjectLen] + "..."
+				}
+				errs[lastErr].Object = cmd
+			}
 			continue
 		}
 		lower := strings.ToLower(line)
@@ -68,9 +83,13 @@ func ParseRestoreStderr(data []byte, ignores []*regexp.Regexp) (errs []RestoreEr
 			}
 		}
 		errs = append(errs, e)
+		lastErr = len(errs) - 1
 	}
 	return errs, warnings
 }
+
+// maxObjectLen keeps one long statement from filling a report line.
+const maxObjectLen = 300
 
 func errorMessage(line string) string {
 	if i := strings.LastIndex(line, "ERROR:"); i >= 0 {

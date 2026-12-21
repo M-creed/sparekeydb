@@ -49,6 +49,13 @@ func TestParseTOCListing(t *testing.T) {
 	if h.Sequences != 1 {
 		t.Errorf("sequences = %d, want 1", h.Sequences)
 	}
+	// Only the last column of an entry that prints an owner is a role. The
+	// EXTENSION entry ends with its tag ("pgcrypto") and prints no owner, so
+	// reading it as one would invent a role the target is then said to be
+	// missing.
+	if len(h.Owners) != 1 || h.Owners[0] != "postgres" {
+		t.Errorf("owners = %v, want [postgres]", h.Owners)
+	}
 	if len(h.Extensions) != 1 || h.Extensions[0] != "pgcrypto" {
 		t.Errorf("extensions = %v", h.Extensions)
 	}

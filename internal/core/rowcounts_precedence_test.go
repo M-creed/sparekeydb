@@ -94,3 +94,38 @@ func TestUncountedTableWithoutAManifestDoesNotBlameTheManifest(t *testing.T) {
 		t.Fatalf("message does not say the dump has no count: %q", reasons[0].Message)
 	}
 }
+
+// The two totals a report shows as expected and actual rows have to cover every
+// table the run compared. A table the manifest does not count is still compared,
+// against the dump's own count, and leaving it out made the totals describe a
+// subset of the tables the sentence beside them counted.
+func TestRowTotalsCoverTheTablesComparedWithTheDump(t *testing.T) {
+	c := &Checker{
+		Eng: &rowCountStub{},
+		Exp: &Expectations{
+			Source:      "manifest",
+			Tables:      []string{"public.t", "public.other"},
+			RowsByTable: map[string]int64{"public.t": 7},
+		},
+		DumpRows: map[string]int64{"public.other": 7},
+		Dump:     &DumpInfo{Path: "x.dump", Format: "custom"},
+	}
+	ch, _ := c.checkRowCounts(context.Background())
+	if ch.Expected != int64(14) || ch.Actual != int64(14) {
+		t.Fatalf("expected/actual = %d/%d, want 14/14: one table from the manifest and one from the dump", ch.Expected, ch.Actual)
+	}
+}
+
+// rowCountStub answers the two queries the row-count check makes, with two
+// tables of seven rows each.
+type rowCountStub struct{ drillEngine }
+
+func (r *rowCountStub) Query(ctx context.Context, sql string) (string, error) {
+	switch {
+	case strings.Contains(sql, "format('%I.%I'"):
+		return "\"public\".\"t\"\tpublic.t\n\"public\".\"other\"\tpublic.other", nil
+	case strings.Contains(sql, "count(*)::text FROM"):
+		return "0\t7\n1\t7", nil
+	}
+	return "", nil
+}
