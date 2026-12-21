@@ -116,7 +116,7 @@ jobs:
 
       # The attestation is what lets a stranger check that this binary was built
       # from this commit by this workflow, without trusting the release page:
-      #   gh attestation verify sparekeydb_v0.1.3_linux_amd64 --repo M-creed/sparekeydb
+      #   gh attestation verify sparekeydb_v0.1.4_linux_amd64 --repo M-creed/sparekeydb
       - name: attest the binaries
         uses: actions/attest-build-provenance@977bb373ede98d70efdf65b84cb5f73e068dcc2a # v3
         with:
