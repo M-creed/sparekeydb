@@ -66,6 +66,13 @@ Design rules behind the shape:
 `capture --digests` hashes every table under the size cap; `--digest-tables`
 names specific ones; `--digest-max-bytes` moves the cap (default 512 MiB).
 
+A plain SQL dump is read as text to learn what it holds. If that text ends
+inside a string literal, a quoted identifier or a dollar-quoted body, the run
+says the dump could not be read reliably and the checks that use the dump's
+own counts and names report that they did not run. That check is lexical: it
+catches an open quote or body, not a file truncated between two complete
+statements, which leaves nothing open and is caught only by the restore.
+
 ## Top-level JSON
 
 ```json
