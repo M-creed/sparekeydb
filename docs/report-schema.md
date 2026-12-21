@@ -38,7 +38,7 @@ Design rules behind the shape:
 The manifest carries its own `schema_version`, independent of the report's: it
 is the shape `capture` writes and `run` reads, and it moves only when that shape
 changes. Bumping the report schema does not make older manifests unreadable, so
-a manifest written by 0.1.6 still compares here.
+a manifest written by 0.1.6 still compares here. <!-- release-check: allow-old-version -->
 
 ```json
 {
