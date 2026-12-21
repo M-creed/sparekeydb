@@ -465,18 +465,19 @@ func (d *drill) execute(ctx context.Context) {
 		wantIdent[t] = quoteIdentPath(t)
 	}
 	checker := &Checker{
-		Eng:            d.eng,
-		Dump:           di,
-		Exp:            exp,
-		ChecksumTables: checksumTables,
-		ChecksumIdent:  wantIdent,
-		ChecksumWant:   wantDigest,
-		ChecksumRows:   wantRows,
-		ChecksumSkip:   stats.ChecksumSkip,
-		CrossVersion:   crossVersion,
-		SkipChecksums:  d.opts.NoChecksum,
-		TOC:            d.toc,
-		Manifest:       d.manifest,
+		Eng:               d.eng,
+		Dump:              di,
+		Exp:               exp,
+		ChecksumTables:    checksumTables,
+		ChecksumRequested: d.opts.ChecksumTables,
+		ChecksumIdent:     wantIdent,
+		ChecksumWant:      wantDigest,
+		ChecksumRows:      wantRows,
+		ChecksumSkip:      stats.ChecksumSkip,
+		CrossVersion:      crossVersion,
+		SkipChecksums:     d.opts.NoChecksum,
+		TOC:               d.toc,
+		Manifest:          d.manifest,
 	}
 	vstart := time.Now()
 	rep.Verification.StartedAt = vstart.UTC().Format(time.RFC3339)
@@ -689,9 +690,22 @@ func (d *drill) checksumPlan(stats *StreamStats, dumpMajor, serverMajor int) ([]
 		}
 		sort.Strings(out)
 		if len(d.opts.ChecksumTables) > 0 {
+			have := map[string]bool{}
+			for _, t := range out {
+				have[t] = true
+			}
 			wanted := map[string]bool{}
+			var named []string
 			for _, t := range d.opts.ChecksumTables {
-				wanted[normalizeName(t)] = true
+				n := normalizeName(t)
+				if wanted[n] {
+					continue
+				}
+				wanted[n] = true
+				named = append(named, n)
+				if !have[n] {
+					d.rep.Notes = append(d.rep.Notes, "no manifest digest for "+n+", it was not compared")
+				}
 			}
 			var kept []string
 			for _, t := range out {
@@ -700,6 +714,9 @@ func (d *drill) checksumPlan(stats *StreamStats, dumpMajor, serverMajor int) ([]
 				}
 			}
 			out = kept
+			if len(out) == 0 {
+				d.rep.Notes = append(d.rep.Notes, "none of the tables named by --checksum-tables has a manifest digest ("+strings.Join(named, ", ")+"), so no table data was compared")
+			}
 		}
 		if len(out) > 0 {
 			d.rep.Notes = append(d.rep.Notes, "checksums compare "+countPhrase(len(out), "table", "tables")+" against the manifest's digests")
@@ -716,6 +733,9 @@ func (d *drill) checksumPlan(stats *StreamStats, dumpMajor, serverMajor int) ([]
 			} else {
 				d.rep.Notes = append(d.rep.Notes, "no dump-side checksum for "+n+", it was not sampled")
 			}
+		}
+		if len(out) == 0 {
+			d.rep.Notes = append(d.rep.Notes, "none of the tables named by --checksum-tables was in the dump's checksum sample, so no table data was compared")
 		}
 		return out, cross
 	}

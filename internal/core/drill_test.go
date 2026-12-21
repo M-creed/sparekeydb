@@ -281,3 +281,94 @@ func TestSkippedDigestIsNotACleanPass(t *testing.T) {
 		t.Fatalf("verdict = %s exit %d, want pass_unverified exit 3", rep.Run.Result, rep.Run.ExitCode)
 	}
 }
+
+// --checksum-tables naming a table that matches nothing used to leave no trace
+// at all when a manifest was supplied: the plan came back empty and the
+// checksums check told the user to set the flag they had just set. It has to
+// say which name matched nothing, in both branches, and it may not change the
+// verdict.
+func TestChecksumTablesMatchingNothingWithManifest(t *testing.T) {
+	eng := &drillEngine{server: "16.4", version: "16.4", restored: "1\n"}
+	useEngine(t, eng)
+
+	rep, err := RunDrill(context.Background(), Options{
+		DumpPath:       "../../test/fixtures/good.dump",
+		ManifestPath:   writeManifest(t, "irrelevant-because-nothing-matches"),
+		TargetKind:     "docker",
+		ChecksumTables: []string{"public.nope"},
+	})
+	if err != nil {
+		t.Fatalf("drill: %v", err)
+	}
+	var named, empty bool
+	for _, n := range rep.Notes {
+		if strings.Contains(n, "no manifest digest for public.nope") {
+			named = true
+		}
+		if strings.Contains(n, "none of the tables named by --checksum-tables") {
+			empty = true
+		}
+	}
+	if !named {
+		t.Errorf("no note says public.nope had no manifest digest: %v", rep.Notes)
+	}
+	if !empty {
+		t.Errorf("no note says the flag compared nothing: %v", rep.Notes)
+	}
+	ch := findCheck(rep.Verification.Checks, "verify.checksums")
+	if ch == nil {
+		t.Fatal("no verify.checksums check in the report")
+	}
+	if !strings.Contains(ch.Detail, "public.nope") {
+		t.Errorf("the skip detail does not name the table the flag named: %q", ch.Detail)
+	}
+	if strings.Contains(ch.Detail, "set --checksum-tables") {
+		t.Errorf("the skip detail tells the user to set the flag they set: %q", ch.Detail)
+	}
+	if rep.Run.Result != ResultPass {
+		t.Fatalf("verdict = %s, want pass: naming a missing table is not a verdict change", rep.Run.Result)
+	}
+}
+
+// The same flag without a manifest: the dump-side branch already noted each
+// name it could not sample, and the skip detail has to be as honest there.
+func TestChecksumTablesMatchingNothingWithoutManifest(t *testing.T) {
+	eng := &drillEngine{server: "16.4", version: "16.4", restored: "1\n"}
+	useEngine(t, eng)
+
+	rep, err := RunDrill(context.Background(), Options{
+		DumpPath:       "../../test/fixtures/good.dump",
+		TargetKind:     "docker",
+		ChecksumTables: []string{"public.nope"},
+	})
+	if err != nil {
+		t.Fatalf("drill: %v", err)
+	}
+	var sampled, empty bool
+	for _, n := range rep.Notes {
+		if strings.Contains(n, "no dump-side checksum for public.nope") {
+			sampled = true
+		}
+		if strings.Contains(n, "none of the tables named by --checksum-tables") {
+			empty = true
+		}
+	}
+	if !sampled {
+		t.Errorf("no note says public.nope was not sampled: %v", rep.Notes)
+	}
+	if !empty {
+		t.Errorf("no note says the flag compared nothing: %v", rep.Notes)
+	}
+	ch := findCheck(rep.Verification.Checks, "verify.checksums")
+	if ch == nil {
+		t.Fatal("no verify.checksums check in the report")
+	}
+	if !strings.Contains(ch.Detail, "public.nope") {
+		t.Errorf("the skip detail does not name the table the flag named: %q", ch.Detail)
+	}
+	// No manifest means the run was already pass_unverified on its own; naming a
+	// table that matches nothing must not move the verdict either way.
+	if rep.Run.Result != ResultPassUnverified {
+		t.Fatalf("verdict = %s, want pass_unverified as before", rep.Run.Result)
+	}
+}

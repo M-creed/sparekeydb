@@ -25,6 +25,10 @@ type Checker struct {
 	Dump           *DumpInfo
 	Exp            *Expectations
 	ChecksumTables []string
+	// ChecksumRequested is what --checksum-tables named, before the plan
+	// dropped the tables that could not be compared. It lets a skip say the
+	// flag matched nothing instead of telling the user to set the flag.
+	ChecksumRequested []string
 	// ChecksumIdent maps a table's plain name to the identifier COPY needs.
 	ChecksumIdent map[string]string
 	ChecksumWant  map[string]string
@@ -727,7 +731,18 @@ func (c *Checker) checkChecksumsInner(ctx context.Context) (Check, []Reason) {
 
 	if c.SkipChecksums || len(c.ChecksumTables) == 0 {
 		ch.Status = StatusSkip
-		ch.Detail = "no table was small enough to checksum; set --checksum-tables to force one, or capture a manifest with --digests"
+		switch {
+		case c.SkipChecksums:
+			ch.Detail = "checksums were turned off with --no-checksum"
+		case len(c.ChecksumRequested) > 0:
+			// The flag was given and matched nothing, so nothing was compared.
+			// Saying "no table was small enough" here would be wrong: the user
+			// named the tables, and none of them could be compared.
+			ch.Detail = "--checksum-tables named " + strings.Join(c.ChecksumRequested, ", ") +
+				", and none of them could be compared, so no table data was checked"
+		default:
+			ch.Detail = "no table was small enough to checksum; set --checksum-tables to force one, or capture a manifest with --digests"
+		}
 		return ch, nil
 	}
 	var items []ChecksumItem
