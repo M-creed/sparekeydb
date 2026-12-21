@@ -267,6 +267,10 @@ func foldCompleteness(checks []Check) {
 	// only when nothing failed.
 	if len(couldNotRun) > 0 && worst != StatusFail {
 		checks[idx].Status = StatusSkip
+		// The sentence is built before the comparisons are known and on its own
+		// it says the restored database matched. It did not: nothing compared it.
+		checks[idx].Detail = strings.Replace(checks[idx].Detail,
+			"the restored database matches a manifest", "the restored database could not be compared with a manifest", 1)
 		checks[idx].Detail += "; could not run: " + strings.Join(couldNotRun, ", ")
 		return
 	}
