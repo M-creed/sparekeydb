@@ -251,7 +251,7 @@ statements, which leaves nothing open and is caught only by the restore.
 | `exit_code` | int | `0` pass, `1` fail, `2` error, `3` restored but completeness unverified. |
 | `toc` | object or null | The archive listing's own counts. `null` when the listing was never read: a listing that failed is not a dump with zero tables, and a zero there would be a measurement the run never took. A plain SQL dump has no listing, so its counts come from its own statements and the object is present. Older reports always carry an object; a reader that assumes that must handle `null`. |
 | `completeness` | enum | `verified` when a manifest was compared against, `unverified` otherwise. |
-| `failure_reasons[]` | object[] | Ordered by severity, then by when they were detected. Empty on a pass. |
+| `failure_reasons[]` | object[] | Ordered as the list below is: the order the drill detects them in, which is not the same as severity (`verify.check_skipped` is a warn and sorts before `restore.errors`). Reasons with the same code keep the order they were added. Empty on a pass. |
 
 `failure_reasons[]`: `code` (stable, see the list below), `severity` (`fail`,
 `error` or `warn`), `message` (one sentence, plain language), `detail` (the
