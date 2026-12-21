@@ -34,6 +34,7 @@ case "$cmd" in
       echo 'docker: Error response from daemon: Conflict. The container name "/sparekeydb-test" is already in use.' >&2
       exit 125
     fi
+    argv_all="$*"
     name=""
     mount=""
     while [ $# -gt 0 ]; do
@@ -44,6 +45,7 @@ case "$cmd" in
         *) shift ;;
       esac
     done
+    printf '%s\n' "$argv_all" > "$STATE/run-argv.log"
     host="${mount%%:*}"
     [ -n "$name" ] && printf '%s\n' "$host" > "$STATE/$name.mount"
     # a real container starts with an empty server, so clear the scratch
