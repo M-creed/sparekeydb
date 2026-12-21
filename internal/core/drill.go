@@ -62,6 +62,13 @@ func RunDrill(ctx context.Context, opts Options) (*Report, error) {
 	rep.Run.ID = newRunID()
 	rep.Run.StartedAt = start.UTC().Format(time.RFC3339)
 	rep.Run.FailureReasons = []Reason{}
+	// Completeness is an enum in the schema, not a field that may be blank: a
+	// run that ends before the comparisons start has still not compared a
+	// manifest, and the report says so instead of leaving the field empty.
+	rep.Run.Completeness = CompletenessUnverified
+	// The report names the file it was given even when that file turns out not
+	// to be a dump: a report that cannot say which file failed is not evidence.
+	rep.Dump.Path = opts.DumpPath
 	rep.Restore.Status = RestoreNotRun
 	rep.Restore.ExitCode = -1
 	rep.Restore.Errors = []RestoreError{}
