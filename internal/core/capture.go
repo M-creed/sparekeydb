@@ -26,13 +26,16 @@ type Manifest struct {
 	// TableIdents maps the plain table name to the identifier PostgreSQL needs
 	// in a statement: schema and table each quoted, so a mixed-case or
 	// reserved-word name works. Without it a COPY of "MyTable" reads as mytable.
-	TableIdents     map[string]string `json:"table_idents,omitempty"`
-	RowsByTable     map[string]int64  `json:"rows_by_table"`
-	RowsTotal       int64             `json:"rows_total"`
-	Schemas         []string          `json:"schemas"`
-	Extensions      []string          `json:"extensions"`
-	Sequences       map[string]int64  `json:"sequences"`
-	Digests         map[string]string `json:"digests,omitempty"`
+	TableIdents map[string]string `json:"table_idents,omitempty"`
+	RowsByTable map[string]int64  `json:"rows_by_table"`
+	RowsTotal   int64             `json:"rows_total"`
+	Schemas     []string          `json:"schemas"`
+	Extensions  []string          `json:"extensions"`
+	Sequences   map[string]int64  `json:"sequences"`
+	Digests     map[string]string `json:"digests,omitempty"`
+	// DigestRequested is what --digest-tables named, so the manifest records the
+	// request even when the source had no such table to hash.
+	DigestRequested []string          `json:"digest_requested,omitempty"`
 	DigestAlgorithm string            `json:"digest_algorithm,omitempty"`
 	DigestSkipped   map[string]string `json:"digest_skipped,omitempty"`
 }
@@ -163,9 +166,13 @@ func captureDigests(ctx context.Context, eng *LocalEngine, dsn string, m *Manife
 	m.DigestSkipped = map[string]string{}
 
 	wanted := map[string]bool{}
+	var requested []string
 	for _, t := range opts.DigestTables {
 		wanted[normalizeName(t)] = true
+		requested = append(requested, stripQuotes(t))
 	}
+	sort.Strings(requested)
+	m.DigestRequested = requested
 
 	sizes := map[string]int64{}
 	if out, err := eng.queryDSN(ctx, dsn, qTableSizes); err == nil {
@@ -187,10 +194,12 @@ func captureDigests(ctx context.Context, eng *LocalEngine, dsn string, m *Manife
 	}
 	sort.Strings(names)
 
+	found := map[string]bool{}
 	for _, table := range names {
 		if len(wanted) > 0 && !wanted[stripQuotes(table)] {
 			continue
 		}
+		found[normalizeName(table)] = true
 		if size, ok := sizes[table]; ok && size > opts.DigestMaxBytes {
 			m.DigestSkipped[table] = fmt.Sprintf("%d bytes is over the digest cap", size)
 			continue
@@ -220,6 +229,13 @@ func captureDigests(ctx context.Context, eng *LocalEngine, dsn string, m *Manife
 		if _, ok := m.RowsByTable[table]; !ok {
 			m.RowsByTable[table] = rows
 			m.RowsTotal += rows
+		}
+	}
+	// A name the source does not have is said out loud: silently hashing
+	// nothing leaves the user thinking that table was covered.
+	for _, name := range requested {
+		if !found[normalizeName(name)] {
+			logf("no table named %s in the source, so it was not hashed", name)
 		}
 	}
 }
