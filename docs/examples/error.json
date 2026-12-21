@@ -1,25 +1,26 @@
 {
-  "schema_version": "1.1",
+  "schema_version": "1.2",
   "run": {
-    "id": "sk-20261221T194951Z-49adf0",
-    "started_at": "2026-12-21T19:49:51Z",
-    "finished_at": "2026-12-21T19:49:51Z",
-    "duration_ms": 1,
+    "id": "sk-20261221T213456Z-ebbcc7",
+    "started_at": "2026-12-21T21:34:56Z",
+    "finished_at": "2026-12-21T21:34:56Z",
+    "duration_ms": 12,
     "result": "error",
     "exit_code": 2,
     "completeness": "unverified",
+    "completeness_outcome": "no_manifest",
     "failure_reasons": [
       {
-        "code": "environment.docker_unavailable",
+        "code": "dump.unreadable",
         "severity": "error",
-        "message": "the restore target could not be started",
-        "detail": "docker daemon is not reachable: exec: \"docker\": executable file not found in $PATH",
-        "check": "target.start"
+        "message": "the dump file could not be read",
+        "detail": "test/fixtures/not-a-dump.dump is text but not a pg_dump plain SQL dump: it does not begin with the pg_dump header",
+        "check": "dump.preflight"
       }
     ]
   },
   "environment": {
-    "tool_version": "0.1.6",
+    "tool_version": "0.1.7",
     "go_version": "go1.26.11",
     "os": "linux",
     "arch": "amd64",
@@ -27,12 +28,11 @@
     "memory_bytes": 2089766912
   },
   "dump": {
-    "path": "/tmp/ex/good.dump",
-    "size_bytes": 91235,
-    "sha256": "cf6bbd96507636da7e51eaffe5519e01dcaaac4822c747c5899624b9f7a5dfd1",
-    "format": "custom",
+    "path": "test/fixtures/not-a-dump.dump",
+    "size_bytes": 33,
+    "sha256": "",
+    "format": "",
     "compression": "",
-    "archive_version": "1.14.0",
     "toc": null,
     "expected_source": "",
     "expected": {
@@ -79,7 +79,7 @@
         "status": "skip",
         "expected": "-",
         "actual": "not run",
-        "detail": "the drill stopped before verification: the restore target could not be started",
+        "detail": "the drill stopped before verification: the dump file could not be read",
         "items": [],
         "duration_ms": 0
       },
@@ -89,7 +89,7 @@
         "status": "skip",
         "expected": "-",
         "actual": "not run",
-        "detail": "the drill stopped before verification: the restore target could not be started",
+        "detail": "the drill stopped before verification: the dump file could not be read",
         "items": [],
         "duration_ms": 0
       },
@@ -99,7 +99,7 @@
         "status": "skip",
         "expected": "-",
         "actual": "not run",
-        "detail": "the drill stopped before verification: the restore target could not be started",
+        "detail": "the drill stopped before verification: the dump file could not be read",
         "items": [],
         "duration_ms": 0
       },
@@ -109,7 +109,7 @@
         "status": "skip",
         "expected": "-",
         "actual": "not run",
-        "detail": "the drill stopped before verification: the restore target could not be started",
+        "detail": "the drill stopped before verification: the dump file could not be read",
         "items": [],
         "duration_ms": 0
       },
@@ -119,7 +119,7 @@
         "status": "skip",
         "expected": "-",
         "actual": "not run",
-        "detail": "the drill stopped before verification: the restore target could not be started",
+        "detail": "the drill stopped before verification: the dump file could not be read",
         "items": [],
         "duration_ms": 0
       },
@@ -129,7 +129,7 @@
         "status": "skip",
         "expected": "-",
         "actual": "not run",
-        "detail": "the drill stopped before verification: the restore target could not be started",
+        "detail": "the drill stopped before verification: the dump file could not be read",
         "items": [],
         "duration_ms": 0
       },
@@ -139,7 +139,7 @@
         "status": "skip",
         "expected": "-",
         "actual": "not run",
-        "detail": "the drill stopped before verification: the restore target could not be started",
+        "detail": "the drill stopped before verification: the dump file could not be read",
         "items": [],
         "duration_ms": 0
       },
@@ -149,7 +149,7 @@
         "status": "skip",
         "expected": "-",
         "actual": "not run",
-        "detail": "the drill stopped before verification: the restore target could not be started",
+        "detail": "the drill stopped before verification: the dump file could not be read",
         "items": [],
         "duration_ms": 0
       },
@@ -159,20 +159,20 @@
         "status": "skip",
         "expected": "-",
         "actual": "not run",
-        "detail": "the drill stopped before verification: the restore target could not be started",
+        "detail": "the drill stopped before verification: the dump file could not be read",
         "items": [],
         "duration_ms": 0
       }
     ]
   },
   "timing": {
-    "preflight_ms": 0,
+    "preflight_ms": 11,
     "startup_ms": 0,
     "restore_ms": 0,
     "verify_ms": 0,
     "cleanup_ms": 0,
     "overhead_ms": 1,
-    "total_ms": 1,
+    "total_ms": 12,
     "note": "each phase is timed on its own and rounded up to the nearest millisecond, so the phases can add up to more than total_ms by up to one millisecond per phase; overhead_ms is the part of the run that belongs to none of them (sparekeydb's own start, assembly of the report)"
   },
   "artifacts": {
