@@ -132,6 +132,28 @@ func (d *drill) execute(ctx context.Context) {
 		return
 	}
 
+	// 1b. The manifest, before anything is started. A manifest that cannot be
+	// read ends the run here: there is no reason to pull an image or start a
+	// container to find that out.
+	if d.opts.ManifestPath != "" {
+		m, err := LoadManifest(d.opts.ManifestPath)
+		if err != nil {
+			rep.AddReason("manifest.invalid", SevError, "the manifest cannot be used", err.Error(), "manifest", "")
+			return
+		}
+		d.manifest = m
+		rep.Manifest = &ManifestInfo{
+			Path:          d.opts.ManifestPath,
+			CapturedAt:    m.CapturedAt,
+			SourceVersion: m.Source.ServerVersion,
+			Database:      m.Source.Database,
+			Tables:        len(m.Tables),
+			RowsTotal:     m.RowsTotal,
+			HasDigests:    len(m.Digests) > 0,
+			DigestSkipped: len(m.DigestSkipped),
+		}
+	}
+
 	// 2. Target.
 	d.logf("starting the %s target", d.opts.TargetKind)
 	// Registered before the start so a half-started container is still removed.
@@ -292,26 +314,7 @@ func (d *drill) execute(ctx context.Context) {
 		Setvals:     stats.Setvals,
 	}
 	rep.Run.Completeness = CompletenessUnverified
-	if d.opts.ManifestPath != "" {
-		m, err := LoadManifest(d.opts.ManifestPath)
-		if err != nil {
-			rep.AddReason("manifest.invalid", SevError, "the manifest cannot be used", err.Error(), "manifest", "")
-			return
-		}
-		d.manifest = m
-		// Record the manifest as soon as it loads: a run that stops on it (a
-		// wrong database, say) still had a manifest supplied, and the report
-		// must not say otherwise.
-		rep.Manifest = &ManifestInfo{
-			Path:          d.opts.ManifestPath,
-			CapturedAt:    m.CapturedAt,
-			SourceVersion: m.Source.ServerVersion,
-			Database:      m.Source.Database,
-			Tables:        len(m.Tables),
-			RowsTotal:     m.RowsTotal,
-			HasDigests:    len(m.Digests) > 0,
-			DigestSkipped: len(m.DigestSkipped),
-		}
+	if m := d.manifest; m != nil {
 		exp = &Expectations{
 			Source:      "manifest",
 			Tables:      m.Tables,
