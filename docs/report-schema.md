@@ -1,8 +1,17 @@
-# SpareKeyDB report schema, v1.1
+# SpareKeyDB report schema, v1.2
 
 A run produces one JSON report and one HTML page rendered from it. Both describe
 a single restore drill: one dump file, one manifest, one throwaway PostgreSQL,
 one attempt.
+
+v1.2 splits the completeness verdict's one word into its two stories. A run
+whose comparisons ran and contradicted the manifest now carries
+`run.completeness: failed`, so a JSON reader can tell it from a run where no
+comparison ran, and `run.completeness_outcome` spells out which story it is.
+The same value drives the console sentence and the page's subline, so the three
+cannot disagree about one run. `run.manifest_path` records the manifest the run
+was given even when the file never loaded, which is how "you supplied none" and
+"yours was never read" stopped reading the same.
 
 v1.1 added completeness as a verdict. A restore can be faithful to a dump and
 the dump can still be missing data, so "the restore worked" and "the backup is
@@ -25,6 +34,11 @@ Design rules behind the shape:
 
 `sparekeydb capture` writes this file against the source database, before
 `pg_dump` runs. `sparekeydb run --manifest` compares against it.
+
+The manifest carries its own `schema_version`, independent of the report's: it
+is the shape `capture` writes and `run` reads, and it moves only when that shape
+changes. Bumping the report schema does not make older manifests unreadable, so
+a manifest written by 0.1.6 still compares here.
 
 ```json
 {
@@ -77,7 +91,8 @@ statements, which leaves nothing open and is caught only by the restore.
 
 ```json
 {
-  "schema_version": "1.1",
+  "schema_version": "1.2",
+  "manifest_path": "/srv/backup/shop-manifest.json",
   "run": {
     "id": "rp-20261220T221530Z-7f3a1c",
     "started_at": "2026-12-20T22:15:30Z",
@@ -86,6 +101,7 @@ statements, which leaves nothing open and is caught only by the restore.
     "result": "fail",
     "exit_code": 1,
     "completeness": "verified",
+    "completeness_outcome": "matched",
     "failure_reasons": [
       {
         "code": "restore.errors",
@@ -251,7 +267,8 @@ statements, which leaves nothing open and is caught only by the restore.
 | `result` | enum | `pass`, `pass_unverified`, `fail`, `error`. See verdicts below. |
 | `exit_code` | int | `0` pass, `1` fail, `2` error, `3` restored but completeness unverified. |
 | `toc` | object or null | The archive listing's own counts. `null` when the listing was never read: a listing that failed is not a dump with zero tables, and a zero there would be a measurement the run never took. A plain SQL dump has no listing, so its counts come from its own statements and the object is present. Older reports always carry an object; a reader that assumes that must handle `null`. |
-| `completeness` | enum | `verified` when a manifest was compared against, `unverified` otherwise. |
+| `completeness` | enum | `verified` when a manifest was compared against and matched, `failed` when a comparison ran and contradicted the manifest, `unverified` otherwise. |
+| `completeness_outcome` | enum | The same verdict read as a story: `matched`, `mismatch`, `not_run`, `no_manifest`. The console sentence and the page's subline are built from this, and the JSON carries it so the three agree by construction. `unverified` alone could not say which story it meant. |
 | `failure_reasons[]` | object[] | Ordered as the list below is: the order the drill detects them in, which is not the same as severity (`verify.check_skipped` is a warn and sorts before `restore.errors`). Reasons with the same code keep the order they were added. Empty on a pass. |
 
 `failure_reasons[]`: `code` (stable, see the list below), `severity` (`fail`,
@@ -284,7 +301,12 @@ A `warn` check never changes the verdict on its own.
 
 ### `manifest`
 
-Present only when `--manifest` was supplied. `path`, `captured_at`,
+Present only when `--manifest` was supplied and read. `manifest_path` at the top
+level records the file the run was asked to compare against, whether or not it
+loaded: a run that stops before reading it still says which file the reader
+meant to check.
+
+`path`, `captured_at`, `path`, `captured_at`,
 `source_version`, `database`, `tables`, `rows_total`, `has_digests`, and
 `digest_skipped`, an integer omitted when zero, counting the tables the manifest
 could not hash. The full manifest stays in its own file; the report only records

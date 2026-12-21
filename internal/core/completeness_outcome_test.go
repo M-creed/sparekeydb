@@ -28,7 +28,7 @@ func TestCompletenessOutcomeTellsTheThreeStoriesApart(t *testing.T) {
 		{
 			name: "a comparison ran and contradicted the manifest",
 			rep: Report{
-				Run:          RunInfo{Completeness: CompletenessUnverified},
+				Run:          RunInfo{Completeness: CompletenessFailed},
 				Manifest:     &ManifestInfo{},
 				Verification: Verification{Checks: []Check{failCheck}},
 			},
@@ -40,6 +40,17 @@ func TestCompletenessOutcomeTellsTheThreeStoriesApart(t *testing.T) {
 				Run:          RunInfo{Completeness: CompletenessUnverified},
 				Manifest:     &ManifestInfo{},
 				Verification: Verification{Checks: []Check{skipCheck}},
+			},
+			want: CompletenessOutcomeNotRun,
+		},
+		{
+			// The run was handed a manifest and stopped before reading it. The
+			// file was supplied, so "no manifest was supplied" is a false
+			// sentence; the comparisons simply never ran.
+			name: "a manifest was supplied but never loaded",
+			rep: Report{
+				Run:          RunInfo{Completeness: CompletenessUnverified},
+				ManifestPath: "/tmp/manifest.json",
 			},
 			want: CompletenessOutcomeNotRun,
 		},

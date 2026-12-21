@@ -5,7 +5,7 @@ import "sort"
 // Report is the whole drill result. Field order here is the order they appear
 // in the JSON and the order the HTML page presents them in.
 
-const SchemaVersion = "1.1"
+const SchemaVersion = "1.2"
 
 const (
 	// ResultPass means the restore worked and a manifest proved the dump was
@@ -34,6 +34,11 @@ const (
 
 	CompletenessVerified   = "verified"
 	CompletenessUnverified = "unverified"
+	// CompletenessFailed is a comparison that ran and contradicted the manifest.
+	// It used to be reported as "unverified", the same word as a comparison that
+	// could not be made, so the console said "completeness failed" while the JSON
+	// said "unverified" about the same run.
+	CompletenessFailed = "failed"
 
 	// The schema has one word for "not verified", and two opposite stories sit
 	// under it: a comparison ran and contradicted the manifest, or a comparison
@@ -50,45 +55,56 @@ type Report struct {
 	Run           RunInfo       `json:"run"`
 	Environment   Environment   `json:"environment"`
 	Manifest      *ManifestInfo `json:"manifest,omitempty"`
-	Dump          DumpSection   `json:"dump"`
-	Target        TargetInfo    `json:"target"`
-	Restore       Restore       `json:"restore"`
-	Verification  Verification  `json:"verification"`
-	Timing        Timing        `json:"timing"`
-	Artifacts     Artifacts     `json:"artifacts"`
-	Notes         []string      `json:"notes"`
+	// ManifestPath is what the run was asked to compare against, recorded even
+	// when the file never loaded. Without it a run that aborted before loading
+	// cannot tell "you gave me no manifest" from "I never got to read yours".
+	ManifestPath string       `json:"manifest_path,omitempty"`
+	Dump         DumpSection  `json:"dump"`
+	Target       TargetInfo   `json:"target"`
+	Restore      Restore      `json:"restore"`
+	Verification Verification `json:"verification"`
+	Timing       Timing       `json:"timing"`
+	Artifacts    Artifacts    `json:"artifacts"`
+	Notes        []string     `json:"notes"`
 }
 
 type RunInfo struct {
-	ID             string   `json:"id"`
-	StartedAt      string   `json:"started_at"`
-	FinishedAt     string   `json:"finished_at"`
-	DurationMS     int64    `json:"duration_ms"`
-	Result         string   `json:"result"`
-	ExitCode       int      `json:"exit_code"`
-	Completeness   string   `json:"completeness"`
-	FailureReasons []Reason `json:"failure_reasons"`
+	ID           string `json:"id"`
+	StartedAt    string `json:"started_at"`
+	FinishedAt   string `json:"finished_at"`
+	DurationMS   int64  `json:"duration_ms"`
+	Result       string `json:"result"`
+	ExitCode     int    `json:"exit_code"`
+	Completeness string `json:"completeness"`
+	// CompletenessOutcome is the same enum read as a story: matched, mismatch,
+	// not_run or no_manifest. The console sentence and the page's subline are
+	// built from it, so a reader of the JSON can see which story "unverified"
+	// means for this run without re-deriving it from the checks.
+	CompletenessOutcome string   `json:"completeness_outcome"`
+	FailureReasons      []Reason `json:"failure_reasons"`
 }
 
 // CompletenessOutcome says which of those stories this report tells.
 func (r *Report) CompletenessOutcome() string {
-	if r.Run.Completeness == CompletenessVerified {
+	// One source: the enum in the report. The console, the page and the JSON all
+	// read this, so they cannot disagree about the same run.
+	switch r.Run.Completeness {
+	case CompletenessVerified:
 		return CompletenessOutcomeMatched
+	case CompletenessFailed:
+		return CompletenessOutcomeMismatch
 	}
-	if r.Manifest == nil {
+	if r.Manifest == nil && r.ManifestPath == "" {
 		return CompletenessOutcomeNoManifest
 	}
-	for _, c := range r.Verification.Checks {
-		if c.ID != "verify.completeness" {
-			continue
-		}
-		if c.Status == StatusFail {
-			return CompletenessOutcomeMismatch
-		}
-	}
-	// A manifest was supplied, the check did not pass, and it did not fail: the
-	// comparison itself could not be made.
 	return CompletenessOutcomeNotRun
+}
+
+// syncOutcome copies the computed outcome into the report. Every writer calls
+// it before rendering, so the JSON and the page it is embedded in cannot
+// disagree about the same run.
+func (r *Report) syncOutcome() {
+	r.Run.CompletenessOutcome = r.CompletenessOutcome()
 }
 
 type Reason struct {
@@ -430,4 +446,16 @@ func reasonRank(code string) int {
 		}
 	}
 	return len(reasonOrder)
+}
+
+// completenessCheckFailed reports whether the completeness check itself failed,
+// which is the difference between a comparison that contradicted the manifest and
+// one that could not be made.
+func completenessCheckFailed(checks []Check) bool {
+	for _, c := range checks {
+		if c.ID == "verify.completeness" {
+			return c.Status == StatusFail
+		}
+	}
+	return false
 }
