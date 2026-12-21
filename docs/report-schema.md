@@ -395,7 +395,9 @@ Stable list. New codes are added, existing ones are not renamed.
 | `manifest.missing` | fail | `--require-manifest` was set and no manifest was supplied. |
 | `manifest.after_dump` | warn | The manifest was captured after the dump, so its counts may include rows the dump cannot have. Fires only when the ordering holds for every time zone the dump host could have been in. |
 | `manifest.stale` | warn | The manifest was captured more than an hour before the dump, counting the widest range of time zones the dump host could have been in. |
-| `restore.interrupted` | error | The run was interrupted (Ctrl-C) or ran out of time before the restore finished. Not an internal fault: the tool did what it was told, and the report says so instead of blaming itself. |
+| `restore.interrupted` | error | The run was interrupted (Ctrl-C) before the restore finished. Not an internal fault: the tool did what it was told, and the report says so instead of blaming itself. |
+| `restore.timeout` | error | The run reached its deadline before the restore finished. One event gets one code: a cancellation is `restore.interrupted`, a deadline is this one. |
+| `verify.interrupted` | error | The run was interrupted before the checks finished. The checks that had not run report a skip that could not run, so an interrupt never reads as a broken backup. |
 | `target.create_database` | error | The scratch database could not be created on the local target. Named on its own rather than reported as a target timeout, because the server answered and said no. |
 | `restore.exit_nonzero` | fail | `pg_restore` exited non-zero with no parsed error line. |
 | `restore.errors` | fail | `pg_restore` reported errors not covered by the ignore list. |
