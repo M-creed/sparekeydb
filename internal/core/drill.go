@@ -527,13 +527,15 @@ func (d *drill) execute(ctx context.Context) {
 		if !d.opts.PreserveOwner {
 			detail += "; ownership was not restored (--no-owner --no-acl), so pg_restore reported nothing about them. Pass --preserve-owner to restore ownership and see the errors"
 		}
-		// The count comes from object owners. A role named only in a grant is
-		// not in it, and the sentence may not read as if it had covered every
-		// role the dump mentions.
+		// The count comes from every role the dump names: the owners of its
+		// objects and the roles its grants hand privileges to. A role that only
+		// appears in a grant owns nothing, and leaving it out meant a dump that
+		// granted privileges to a role the target does not have said nothing at
+		// all about it.
 		rep.AddReason("restore.roles_missing", SevWarn,
-			fmt.Sprintf("the dump's objects belong to %d %s the target does not have (counted from object owners; roles named only in grants are not included)",
-				len(missing), plural(len(missing), "role", "roles")),
-			detail+"; the roles counted here are the ones named as object owners in the dump", "restore", "")
+			fmt.Sprintf("the dump names %d %s the target does not have: %s",
+				len(missing), plural(len(missing), "role", "roles"), strings.Join(missing, ", ")),
+			detail+"; the roles named here are the ones the dump gives objects to or grants privileges to", "restore", "")
 	}
 
 	// 7. Verification, timed separately.
@@ -635,6 +637,9 @@ func (d *drill) dumpRoles(stats *StreamStats) []string {
 	}
 	if stats != nil {
 		for _, r := range stats.Owners {
+			roles = appendUnique(roles, r)
+		}
+		for _, r := range stats.Grantees {
 			roles = appendUnique(roles, r)
 		}
 	}

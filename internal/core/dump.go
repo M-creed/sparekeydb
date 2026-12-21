@@ -385,7 +385,12 @@ type StreamStats struct {
 	Functions       int
 	CopyBlocks      int
 	Owners          []string
-	Truncated       bool
+	// Grantees are the roles a GRANT or REVOKE statement names. A role that
+	// only receives privileges owns nothing, so it is not in Owners, and a dump
+	// whose grants name a role the target lacks would otherwise say nothing
+	// about it at all.
+	Grantees  []string
+	Truncated bool
 	// Unclosed is set when the stream ended inside a string, an identifier or a
 	// dollar-quoted body. Counts and names gathered before that point are
 	// partial, so nothing may report them as the dump's contents.
@@ -539,6 +544,12 @@ func ParseSQLStream(r io.Reader, opts StreamOpts) (*StreamStats, error) {
 					if n := ownerName(trimmed); n != "" {
 						st.Owners = appendUnique(st.Owners, n)
 					}
+				case strings.HasPrefix(trimmed, "GRANT "),
+					strings.HasPrefix(trimmed, "REVOKE "),
+					strings.HasPrefix(trimmed, "ALTER DEFAULT PRIVILEGES"):
+					for _, n := range granteeNames(trimmed) {
+						st.Grantees = appendUnique(st.Grantees, n)
+					}
 				case strings.HasPrefix(trimmed, "SELECT pg_catalog.setval("):
 					if seq, v, ok := parseSetval(trimmed); ok {
 						st.Setvals[seq] = v
@@ -582,6 +593,49 @@ func ownerName(line string) string {
 		return ""
 	}
 	return v
+}
+
+// granteeNames reads the roles a GRANT or REVOKE statement hands privileges to
+// or takes them from. PUBLIC is not a role the target can be missing, and
+// CURRENT_USER and SESSION_USER name whoever runs the restore, so none of the
+// three is returned.
+func granteeNames(stmt string) []string {
+	kw := ""
+	switch {
+	case strings.Contains(stmt, " TO "):
+		kw = " TO "
+	case strings.Contains(stmt, " FROM "):
+		kw = " FROM "
+	default:
+		return nil
+	}
+	i := strings.LastIndex(stmt, kw)
+	if i < 0 {
+		return nil
+	}
+	rest := strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(stmt[i+len(kw):]), ";"))
+	// "WITH GRANT OPTION" follows the role list, not part of it.
+	if j := strings.Index(strings.ToUpper(rest), " WITH GRANT OPTION"); j >= 0 {
+		rest = strings.TrimSpace(rest[:j])
+	}
+	var out []string
+	for _, part := range strings.Split(rest, ",") {
+		v := strings.TrimSpace(part)
+		// "GROUP role" is the old spelling of a role name in a GRANT.
+		if strings.HasPrefix(strings.ToUpper(v), "GROUP ") {
+			v = strings.TrimSpace(v[len("GROUP "):])
+		}
+		v = stripQuotes(v)
+		switch strings.ToUpper(v) {
+		case "", "PUBLIC", "CURRENT_USER", "SESSION_USER", "CURRENT_ROLE":
+			continue
+		}
+		if strings.ContainsAny(v, " \t\n()") {
+			continue
+		}
+		out = append(out, v)
+	}
+	return out
 }
 
 // tstzFieldRe matches a COPY field that holds a timestamp with a UTC offset,
