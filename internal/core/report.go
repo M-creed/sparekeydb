@@ -107,7 +107,9 @@ type DumpSection struct {
 	DumpDate             string   `json:"dump_date,omitempty"`
 	Encoding             string   `json:"encoding,omitempty"`
 	ArchiveVersion       string   `json:"archive_version,omitempty"`
-	TOC                  TOC      `json:"toc"`
+	// TOC is nil when the archive listing was never read. A zero would be a
+	// measurement the run never took.
+	TOC *TOC `json:"toc"`
 	ExpectedSource       string   `json:"expected_source"`
 	Expected             Expected `json:"expected"`
 }
