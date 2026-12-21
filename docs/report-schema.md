@@ -60,6 +60,7 @@ Design rules behind the shape:
 | `digests` | Optional. sha256 over the table's rows as sorted PostgreSQL COPY text, computed the same way on the restored side. Catches a dump that has the right number of rows and the wrong contents. |
 | `digest_algorithm` | `sha256-copy-sorted`. |
 | `digest_skipped` | Tables that were too large to hash, with the reason. |
+| `rows_by_table` | Required to prove completeness. A manifest that names tables and carries no count for them can prove the restore but not that the dump held everything the source had; the drill reports `pass_unverified` and names the tables. |
 
 `capture --digests` hashes every table under the size cap; `--digest-tables`
 names specific ones; `--digest-max-bytes` moves the cap (default 512 MiB).
@@ -372,6 +373,7 @@ Stable list. New codes are added, existing ones are not renamed.
 | `environment.tool_missing` | error | `pg_restore` or `psql` is not installed, or not on PATH. |
 | `manifest.invalid` | error | The manifest cannot be used: unreadable, not JSON, an unknown manifest schema, or it lists no tables and does not record when and from which database it was captured. A manifest from a source that really held no tables is accepted, and `capture` warns when it writes one. |
 | `verify.check_skipped` | warn | A check the verdict rests on could not run. The detail lists each one with the reason it gave. Covers `verify.connect`, `verify.tables`, `verify.rowcounts`, `verify.constraints`, and any check that skipped with `failed_to_run`. The drill steps down from `pass` to `pass_unverified`, and this reason is what tells a reader why the run exited 3. |
+| `verify.rowcounts_uncounted` | warn | The manifest names tables and carries no row count for them, so their rows were not compared. A manifest without per-table counts can prove the restore but not the completeness of the dump; the drill steps down to `pass_unverified`. The detail names the tables and says to capture the manifest again against the source. |
 | `verify.digest_skipped` | warn | The manifest could not hash some tables: they are over the digest cap, or the digest query failed on them. The detail names each table with the reason capture recorded. Their contents were not compared, so equal row counts do not prove equal contents and the drill steps down to `pass_unverified`. |
 | `verify.checksum_unverified` | warn | Table data did not match byte for byte and the dump and server are different major versions, where a difference can be formatting rather than lost data. Allowed, but the contents are not proven, so the drill steps down to `pass_unverified`. |
 | `dump.unreadable` | error | The file is missing, empty, or not a dump pg_restore can read. |
