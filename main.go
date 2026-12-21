@@ -287,15 +287,8 @@ func printSummary(rep *core.Report, quiet bool) {
 			}
 			fmt.Printf("  %-6s %s\n", c.Status, c.Title)
 		}
-		if rep.Run.Completeness == core.CompletenessUnverified {
-			// The sentence has to match the state: a run with a manifest whose
-			// comparisons could not all run is not a run without a manifest.
-			if rep.Manifest == nil {
-				fmt.Printf("  completeness unverified: no manifest was supplied.\n")
-				fmt.Printf("  run `sparekeydb capture` against the source before pg_dump to prove the dump is complete.\n")
-			} else {
-				fmt.Printf("  completeness unverified: a comparison could not be made; see the reasons above.\n")
-			}
+		for _, line := range completenessLines(rep) {
+			fmt.Printf("  %s\n", line)
 		}
 	}
 	if rep.Artifacts.JSON != "" {
@@ -303,6 +296,32 @@ func printSummary(rep *core.Report, quiet bool) {
 	}
 	if rep.Artifacts.HTML != "" {
 		fmt.Printf("  html %s\n", rep.Artifacts.HTML)
+	}
+}
+
+// completenessLines is the sentence a person reads about completeness. The
+// schema's one word for "not verified" covers a comparison that ran and failed
+// and a comparison that never ran, and those are not the same news: the first
+// says the dump is missing data, the second says this run proved nothing about
+// it. Each gets its own words.
+func completenessLines(rep *core.Report) []string {
+	if rep.Run.Completeness != core.CompletenessUnverified {
+		return nil
+	}
+	switch rep.CompletenessOutcome() {
+	case core.CompletenessOutcomeNoManifest:
+		return []string{
+			"completeness unverified: no manifest was supplied.",
+			"run `sparekeydb capture` against the source before pg_dump to prove the dump is complete.",
+		}
+	case core.CompletenessOutcomeMismatch:
+		return []string{
+			"completeness failed: the restored database does not match the manifest; see the reasons above.",
+		}
+	default:
+		return []string{
+			"completeness unverified: a comparison could not be made; see the reasons above.",
+		}
 	}
 }
 
