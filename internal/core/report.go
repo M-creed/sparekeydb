@@ -190,21 +190,25 @@ type Check struct {
 	Detail     string `json:"detail"`
 	Items      []any  `json:"items"`
 	DurationMS int64  `json:"duration_ms"`
-	// FailedToRun marks a skip that happened because the check could not run,
-	// not because there was nothing to check. A skip by configuration says the
-	// source had no sequences or the user turned checksums off; a skip here says
-	// the tool could not read the restored database, and a verdict cannot rest
-	// on a check that never ran.
+	// FailedToRun marks a check that could not run at all, as opposed to one
+	// skipped by configuration. The verdict cannot rest on either.
 	FailedToRun bool `json:"failed_to_run,omitempty"`
 }
 
 // Timing holds the three numbers a reader compares. Target startup lives on
 // target.startup_ms: one fact, one field.
+// Timing breaks the run into the phases it actually spends time in. The total
+// is the wall clock of the whole run, so the phases have to add up to it: a
+// number that belongs to no row is a number the reader cannot account for.
 type Timing struct {
-	RestoreMS int64  `json:"restore_ms"`
-	VerifyMS  int64  `json:"verify_ms"`
-	TotalMS   int64  `json:"total_ms"`
-	Note      string `json:"note"`
+	PreflightMS int64  `json:"preflight_ms"`
+	StartupMS   int64  `json:"startup_ms"`
+	RestoreMS   int64  `json:"restore_ms"`
+	VerifyMS    int64  `json:"verify_ms"`
+	CleanupMS   int64  `json:"cleanup_ms"`
+	OverheadMS  int64  `json:"overhead_ms"`
+	TotalMS     int64  `json:"total_ms"`
+	Note        string `json:"note"`
 }
 
 type Artifacts struct {
@@ -256,7 +260,7 @@ func (r *Report) AddReason(code, severity, message, detail, check, object string
 	})
 }
 
-// HasReason reports whether a reason with this code is on the report.
+// HasReason reports whether the report carries a reason with this code.
 func (r *Report) HasReason(code string) bool {
 	for _, f := range r.Run.FailureReasons {
 		if f.Code == code {
@@ -288,13 +292,13 @@ func (r *Report) Finalize() {
 	case r.HasSeverity(SevFail):
 		r.Run.Result = ResultFail
 		r.Run.ExitCode = 1
-	case r.Run.Completeness == CompletenessUnverified,
-		len(r.skippedCoreChecks()) > 0,
-		r.HasReason("verify.checksum_unverified"):
-		// Three ways to be restored but not proven: nothing established the
-		// dump was complete, a check the verdict rests on could not run, or the
-		// table data could not be compared across major versions. None of them
-		// is allowed to read as PASS.
+	case r.HasReason("verify.checksum_unverified"),
+		r.Run.Completeness == CompletenessUnverified,
+		len(r.skippedCoreChecks()) > 0:
+		// The data was compared and did not match across major versions, or
+		// nothing proved the dump was complete, or a check the verdict rests on
+		// could not run. All three are "restored, not proven", and none is
+		// allowed to read as PASS.
 		r.Run.Result = ResultPassUnverified
 		r.Run.ExitCode = 3
 	default:
@@ -319,6 +323,8 @@ var coreCheckIDs = map[string]bool{
 func (r *Report) skippedCoreChecks() []string {
 	var out []string
 	for _, c := range r.Verification.Checks {
+		// A skip that could not run counts wherever it happened: FailedToRun is
+		// set by the check itself when the database could not answer.
 		if c.Status == StatusSkip && (coreCheckIDs[c.ID] || c.FailedToRun) {
 			out = append(out, c.ID+": "+c.Detail)
 		}

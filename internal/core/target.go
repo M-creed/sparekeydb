@@ -649,71 +649,144 @@ func redactArgv(argv []string) []string {
 // and writing it into a manifest or a report would leak it.
 func redactDSN(s string) string {
 	if strings.Contains(s, "://") {
-		return redactURLAuthority(s)
+		return redactURI(s)
 	}
 	return redactKeywordDSN(s)
 }
 
-// redactURLAuthority masks the password in a connection URI. It does not use
-// net/url: a password with an @, a / or a stray % in it makes url.Parse fail or
-// misread where the password ends, and those are exactly the passwords that
-// must not be written down. libpq reads the userinfo up to the last @, so this
-// does the same.
-func redactURLAuthority(s string) string {
+// redactURI masks the password in a connection URI, in the userinfo and in a
+// password query parameter. It does not use net/url: a password with an @, a /
+// or a stray % in it makes url.Parse fail or misread where the password ends.
+// libpq reads the userinfo up to the last @ before the path, so this does the
+// same.
+func redactURI(s string) string {
 	i := strings.Index(s, "://")
 	if i < 0 {
 		return s
 	}
-	rest := s[i+3:]
-	at := strings.LastIndex(rest, "@")
-	if at < 0 {
-		return s
+	head, rest := s[:i+3], s[i+3:]
+
+	// Split the query off first: a password= there is a parameter, not part of
+	// the host.
+	query := ""
+	if q := strings.IndexByte(rest, '?'); q >= 0 {
+		rest, query = rest[:q], rest[q:]
 	}
-	userinfo := rest[:at]
-	colon := strings.Index(userinfo, ":")
-	if colon < 0 {
-		return s
+
+	if at := strings.LastIndex(rest, "@"); at >= 0 {
+		userinfo := rest[:at]
+		if colon := strings.IndexByte(userinfo, ':'); colon >= 0 {
+			rest = userinfo[:colon+1] + "****" + rest[at:]
+		}
 	}
-	return s[:i+3] + userinfo[:colon+1] + "****" + rest[at:]
+
+	if query != "" {
+		query = redactQuery(query)
+	}
+	return head + rest + query
 }
 
-// redactKeywordDSN masks password= in a libpq keyword/value string, including a
-// quoted value with spaces in it.
+// redactQuery masks every password= parameter in a query string and leaves the
+// rest of it alone.
+func redactQuery(q string) string {
+	parts := strings.Split(q, "&")
+	for i, part := range parts {
+		lead := ""
+		if strings.HasPrefix(part, "?") {
+			lead, part = "?", part[1:]
+		}
+		key, _, found := strings.Cut(part, "=")
+		if found && strings.EqualFold(key, "password") {
+			parts[i] = lead + key + "=****"
+		} else {
+			parts[i] = lead + part
+		}
+	}
+	return strings.Join(parts, "&")
+}
+
+// redactKeywordDSN masks the password in a libpq keyword/value string. It reads
+// the string as libpq does, one keyword=value at a time, so a key that merely
+// starts with the word (password_ro) is left alone, and a value that mentions a
+// password inside quotes (options='-c password=x') is a value, not a keyword.
 func redactKeywordDSN(s string) string {
-	lower := strings.ToLower(s)
-	at := strings.Index(lower, "password")
-	if at < 0 {
-		return s
-	}
-	i := at + len("password")
-	for i < len(s) && (s[i] == ' ' || s[i] == '\t') {
-		i++
-	}
-	if i >= len(s) || s[i] != '=' {
-		return s
-	}
-	i++
-	for i < len(s) && (s[i] == ' ' || s[i] == '\t') {
-		i++
-	}
-	start := i
-	if i < len(s) && s[i] == '\'' {
-		i++
-		for i < len(s) {
-			if s[i] == '\\' {
-				i += 2
+	var b strings.Builder
+	i := 0
+	for i < len(s) {
+		// Skip leading space.
+		start := i
+		for i < len(s) && isDSNSpace(s[i]) {
+			i++
+		}
+		b.WriteString(s[start:i])
+		if i >= len(s) {
+			break
+		}
+		// Keyword.
+		keyStart := i
+		for i < len(s) && s[i] != '=' && !isDSNSpace(s[i]) {
+			i++
+		}
+		key := s[keyStart:i]
+		if i >= len(s) || s[i] != '=' {
+			// Not a keyword/value pair; copy the rest as it is.
+			b.WriteString(s[keyStart:])
+			break
+		}
+		i++ // '='
+		b.WriteString(key)
+		b.WriteByte('=')
+		// Value: quoted or bare.
+		if i < len(s) && s[i] == '\'' {
+			masked := strings.EqualFold(key, "password")
+			if masked {
+				// Mask the whole quoted literal, quotes included.
+				i++
+				for i < len(s) {
+					if s[i] == '\\' {
+						i += 2
+						continue
+					}
+					if s[i] == '\'' {
+						i++
+						break
+					}
+					i++
+				}
+				b.WriteString("****")
 				continue
 			}
-			if s[i] == '\'' {
+			i++
+			valStart := i
+			for i < len(s) {
+				if s[i] == '\\' {
+					i += 2
+					continue
+				}
+				if s[i] == '\'' {
+					break
+				}
 				i++
-				break
 			}
+			b.WriteByte('\'')
+			b.WriteString(s[valStart:i])
+			if i < len(s) && s[i] == '\'' {
+				b.WriteByte('\'')
+				i++
+			}
+			continue
+		}
+		valStart := i
+		for i < len(s) && !isDSNSpace(s[i]) {
 			i++
 		}
-	} else {
-		for i < len(s) && s[i] != ' ' && s[i] != '\t' {
-			i++
+		if strings.EqualFold(key, "password") {
+			b.WriteString("****")
+		} else {
+			b.WriteString(s[valStart:i])
 		}
 	}
-	return s[:start] + "****" + s[i:]
+	return b.String()
 }
+
+func isDSNSpace(c byte) bool { return c == ' ' || c == '\t' || c == '\n' || c == '\r' }

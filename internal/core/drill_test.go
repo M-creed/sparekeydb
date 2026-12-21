@@ -1,0 +1,175 @@
+package core
+
+import (
+	"context"
+	"errors"
+	"io"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+// drillEngine is a target that answers the drill without docker or a server, so
+// a test can drive RunDrill from the dump through to the verdict.
+type drillEngine struct {
+	server    string
+	restored  string // what COPY returns for a table
+	version   string // what the TOC listing says the dump came from
+	failQuery string // a statement substring that fails, as a dropped connection would
+	rowCount  string // what the count query returns
+}
+
+func (e *drillEngine) Kind() string                    { return "docker" }
+func (e *drillEngine) Start(ctx context.Context) error { return nil }
+func (e *drillEngine) Stop(ctx context.Context) error  { return nil }
+func (e *drillEngine) Info() *TargetInfo {
+	return &TargetInfo{Engine: "docker", Image: "postgres:16", Database: "sparekeydb", ContainerName: "sparekeydb-test"}
+}
+func (e *drillEngine) ServerVersion(ctx context.Context) (string, error) { return e.server, nil }
+func (e *drillEngine) Restore(ctx context.Context, dumpRef, format string, args []string) (RestoreOutcome, error) {
+	return RestoreOutcome{ExitCode: 0, Command: append([]string{"pg_restore"}, args...)}, nil
+}
+func (e *drillEngine) ListTOC(ctx context.Context, _ string, format string) (string, error) {
+	return "; Archive created at 2026-12-21 03:48:25 EET\n" +
+		";     Dumped from database version: " + e.version + "\n" +
+		";     Dumped by pg_dump version: " + e.version + "\n", nil
+}
+
+// SQLStream is the dump's own SQL, which is what the drill counts rows from.
+func (e *drillEngine) SQLStream(ctx context.Context, dumpRef, format string) (io.ReadCloser, error) {
+	return io.NopCloser(strings.NewReader(`--
+-- PostgreSQL database dump
+--
+CREATE TABLE public.t (
+    id integer
+);
+COPY public.t (id) FROM stdin;
+1
+\.
+`)), nil
+}
+
+func (e *drillEngine) Query(ctx context.Context, sql string) (string, error) {
+	switch {
+	case e.failQuery != "" && strings.Contains(sql, e.failQuery):
+		return "", errors.New("connection reset by peer")
+	case strings.Contains(sql, "SELECT 1"):
+		return "1", nil
+	case strings.Contains(sql, "count(*)::text FROM"):
+		if e.rowCount != "" {
+			return e.rowCount, nil
+		}
+		return "0\t1", nil
+	case strings.Contains(sql, "format('%I.%I'"):
+		return "public.t\tpublic.t", nil
+	case strings.Contains(sql, "pg_constraint"):
+		return "0|0", nil
+	case strings.Contains(sql, "pg_extension"):
+		return "", nil
+	case strings.Contains(sql, "pg_class"):
+		return "public.t", nil
+	}
+	return "", nil
+}
+
+func (e *drillEngine) CopyOut(ctx context.Context, table string) (io.ReadCloser, error) {
+	return io.NopCloser(strings.NewReader(e.restored)), nil
+}
+
+// useEngine makes startTarget hand the drill this engine instead of starting a
+// container, and puts the real one back when the test ends.
+func useEngine(t *testing.T, eng Engine) {
+	t.Helper()
+	saved := startTarget
+	startTarget = func(ctx context.Context, d *drill) error {
+		d.eng = eng
+		d.rep.Target = *eng.Info()
+		d.rep.Target.ServerVersion = ""
+		return nil
+	}
+	t.Cleanup(func() { startTarget = saved })
+}
+
+// writeManifest writes a manifest that matches the fake dump above: one table,
+// one row, one digest.
+func writeManifest(t *testing.T, digest string) string {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "shop.manifest.json")
+	body := `{
+  "schema_version": "` + SchemaVersion + `",
+  "tool": "sparekeydb test",
+  "captured_at": "2026-12-21T01:48:24Z",
+  "source": {"database": "shop", "server_version": "16.4"},
+  "tables": ["public.t"],
+  "rows_by_table": {"public.t": 1},
+  "rows_total": 1,
+  "schemas": ["public"],
+  "extensions": [],
+  "sequences": {},
+  "digests": {"public.t": "` + digest + `"},
+  "digest_algorithm": "sha256"
+}`
+	if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+// C2, through the drill itself: a cross-version run whose table data does not
+// match has to end as pass_unverified, not pass. The checks produce the reason
+// and Finalize reads it, but only if the drill keeps warning reasons on the
+// report at all, which is where this used to break.
+func TestCrossVersionChecksumStepsDownThroughTheDrill(t *testing.T) {
+	eng := &drillEngine{server: "18.0", version: "16.4", restored: "1\tdifferent\n"}
+	useEngine(t, eng)
+
+	rep, err := RunDrill(context.Background(), Options{
+		DumpPath:     "../../test/fixtures/good.dump",
+		ManifestPath: writeManifest(t, strings.Repeat("0", 64)),
+		TargetKind:   "docker",
+	})
+	if err != nil {
+		t.Fatalf("drill: %v", err)
+	}
+	if !rep.HasReason("verify.checksum_unverified") {
+		t.Fatalf("the reason never reached the report; reasons: %v", rep.Run.FailureReasons)
+	}
+	if rep.Run.Result != ResultPassUnverified || rep.Run.ExitCode != 3 {
+		t.Fatalf("verdict = %s exit %d, want pass_unverified exit 3", rep.Run.Result, rep.Run.ExitCode)
+	}
+}
+
+// A run where the data does match stays a clean pass, warnings included: the
+// cross-version version warning must not step the verdict down on its own.
+func TestCleanCrossVersionRunStillPasses(t *testing.T) {
+	eng := &drillEngine{server: "18.0", version: "16.4", restored: "1\n"}
+	useEngine(t, eng)
+
+	// The digest of the single row "1" as hashCopyReader computes it.
+	rc := io.NopCloser(strings.NewReader("1\n"))
+	digest, _, err := hashCopyReader(rc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = rc.Close()
+
+	rep, err := RunDrill(context.Background(), Options{
+		DumpPath:     "../../test/fixtures/good.dump",
+		ManifestPath: writeManifest(t, digest),
+		TargetKind:   "docker",
+	})
+	if err != nil {
+		t.Fatalf("drill: %v", err)
+	}
+	if rep.HasReason("verify.checksum_unverified") {
+		t.Fatalf("a matching table produced verify.checksum_unverified")
+	}
+	if rep.Run.Result != ResultPass {
+		t.Fatalf("verdict = %s exit %d, want pass", rep.Run.Result, rep.Run.ExitCode)
+	}
+	// The version warning is on the report, and it is only a warning.
+	if !rep.HasReason("version.major_mismatch") {
+		t.Errorf("the cross-version warning is missing from the report")
+	}
+}

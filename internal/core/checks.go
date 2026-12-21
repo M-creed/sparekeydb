@@ -25,13 +25,15 @@ type Checker struct {
 	Dump           *DumpInfo
 	Exp            *Expectations
 	ChecksumTables []string
-	ChecksumWant   map[string]string
-	ChecksumRows   map[string]int64
-	ChecksumSkip   map[string]string
-	CrossVersion   bool
-	SkipChecksums  bool
-	TOC            *TOCHeader
-	Manifest       *Manifest
+	// ChecksumIdent maps a table's plain name to the identifier COPY needs.
+	ChecksumIdent map[string]string
+	ChecksumWant  map[string]string
+	ChecksumRows  map[string]int64
+	ChecksumSkip  map[string]string
+	CrossVersion  bool
+	SkipChecksums bool
+	TOC           *TOCHeader
+	Manifest      *Manifest
 }
 
 const qTables = `SELECT n.nspname||'.'||c.relname FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace ` +
@@ -204,6 +206,18 @@ var comparisonCheckIDs = []string{
 
 // foldCompleteness moves verify.completeness to the worst status among the
 // comparison checks, and names the ones that were not clean.
+// completenessProven reports whether verify.completeness ended up clean: pass,
+// or warn with a caveat about the manifest's timing. A fail means the checks
+// contradicted the manifest, and a skip means there was nothing to compare.
+func completenessProven(checks []Check) bool {
+	for _, c := range checks {
+		if c.ID == "verify.completeness" {
+			return c.Status == StatusPass || c.Status == StatusWarn
+		}
+	}
+	return false
+}
+
 func foldCompleteness(checks []Check) {
 	idx := -1
 	for i := range checks {
@@ -235,11 +249,18 @@ func foldCompleteness(checks []Check) {
 	switch worst {
 	case StatusFail:
 		checks[idx].Status = StatusFail
+		// The sentence is built before the comparisons are known, and on its own
+		// it says the restored database matched. It did not.
+		checks[idx].Detail = strings.Replace(checks[idx].Detail,
+			"the restored database matches a manifest", "the restored database does not match a manifest", 1)
+		if len(named) > 0 {
+			checks[idx].Detail += "; failed: " + strings.Join(named, ", ")
+		}
 	case StatusWarn:
 		checks[idx].Status = StatusWarn
-	}
-	if len(named) > 0 {
-		checks[idx].Detail += "; not clean: " + strings.Join(named, ", ")
+		if len(named) > 0 {
+			checks[idx].Detail += "; with warnings: " + strings.Join(named, ", ")
+		}
 	}
 }
 
@@ -769,7 +790,11 @@ func (c *Checker) checkChecksumsInner(ctx context.Context) (Check, []Reason) {
 }
 
 func (c *Checker) hashRestoredTable(ctx context.Context, table string) (string, error) {
-	rc, err := c.Eng.CopyOut(ctx, table)
+	ident := c.ChecksumIdent[table]
+	if ident == "" {
+		ident = quoteIdentPath(table)
+	}
+	rc, err := c.Eng.CopyOut(ctx, ident)
 	if err != nil {
 		return "", err
 	}

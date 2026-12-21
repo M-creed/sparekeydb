@@ -18,11 +18,15 @@ import (
 // early, still restores cleanly and still matches its own contents. Only counts
 // taken on the source, before pg_dump runs, can prove the dump is complete.
 type Manifest struct {
-	SchemaVersion   string            `json:"schema_version"`
-	Tool            string            `json:"tool"`
-	CapturedAt      string            `json:"captured_at"`
-	Source          SourceInfo        `json:"source"`
-	Tables          []string          `json:"tables"`
+	SchemaVersion string     `json:"schema_version"`
+	Tool          string     `json:"tool"`
+	CapturedAt    string     `json:"captured_at"`
+	Source        SourceInfo `json:"source"`
+	Tables        []string   `json:"tables"`
+	// TableIdents maps the plain table name to the identifier PostgreSQL needs
+	// in a statement: schema and table each quoted, so a mixed-case or
+	// reserved-word name works. Without it a COPY of "MyTable" reads as mytable.
+	TableIdents     map[string]string `json:"table_idents,omitempty"`
 	RowsByTable     map[string]int64  `json:"rows_by_table"`
 	RowsTotal       int64             `json:"rows_total"`
 	Schemas         []string          `json:"schemas"`
@@ -74,6 +78,7 @@ func Capture(ctx context.Context, dsn string, opts CaptureOptions) (*Manifest, e
 		Source:        SourceInfo{DSNRedacted: redactDSN(dsn)},
 		RowsByTable:   map[string]int64{},
 		Sequences:     map[string]int64{},
+		TableIdents:   map[string]string{},
 	}
 
 	logf("reading the source database")
@@ -113,6 +118,7 @@ func Capture(ctx context.Context, dsn string, opts CaptureOptions) (*Manifest, e
 			continue
 		}
 		m.RowsByTable[t.name] = n
+		m.TableIdents[t.name] = t.ident
 		m.RowsTotal += n
 	}
 
@@ -189,7 +195,7 @@ func captureDigests(ctx context.Context, eng *LocalEngine, dsn string, m *Manife
 			continue
 		}
 		logf("hashing %s", table)
-		rc, err := psqlCopyOut(ctx, dsn, eng.env(), table)
+		rc, err := psqlCopyOut(ctx, dsn, eng.env(), identFor(m, table))
 		if err != nil {
 			m.DigestSkipped[table] = err.Error()
 			continue
@@ -302,11 +308,39 @@ func (m *Manifest) Summary() string {
 // runs.
 const copyTimezone = "UTC"
 
-func psqlCopyOut(ctx context.Context, dsn string, env []string, table string) (io.ReadCloser, error) {
+// psqlCopyOut runs COPY for one table. ident is the quoted identifier, not the
+// plain name: an unquoted COPY public.MyTable reads as public.mytable and fails
+// on every mixed-case table.
+func psqlCopyOut(ctx context.Context, dsn string, env []string, ident string) (io.ReadCloser, error) {
 	argv := []string{"psql", dsn, "-X", "-q", "-tA",
 		"-c", "SET TIME ZONE '" + copyTimezone + "'",
-		"-c", "COPY " + table + " TO STDOUT"}
+		"-c", "COPY " + ident + " TO STDOUT"}
 	return startPipe(ctx, argv, env)
+}
+
+// identFor returns the quoted identifier a manifest recorded for a table, and
+// quotes the name itself when the manifest predates that field.
+func identFor(m *Manifest, table string) string {
+	if m != nil {
+		if id, ok := m.TableIdents[table]; ok && id != "" {
+			return id
+		}
+	}
+	return quoteIdentPath(table)
+}
+
+// quoteIdentPath quotes a possibly schema-qualified name the way PostgreSQL
+// needs it: every part in double quotes, embedded quotes doubled. A name that
+// already carries quotes is left alone.
+func quoteIdentPath(name string) string {
+	if strings.Contains(name, "\"") {
+		return name
+	}
+	parts := strings.Split(name, ".")
+	for i, p := range parts {
+		parts[i] = "\"" + strings.ReplaceAll(p, "\"", "\"\"") + "\""
+	}
+	return strings.Join(parts, ".")
 }
 
 // hashCopyReader hashes COPY text the same way on the source and on the

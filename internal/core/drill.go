@@ -35,18 +35,20 @@ type Options struct {
 	Logf            func(format string, a ...any)
 }
 
-const ToolVersion = "0.1.2"
+const ToolVersion = "0.1.3"
 
 type drill struct {
-	rep      *Report
-	opts     Options
-	logf     func(string, ...any)
-	eng      Engine
-	dump     *DumpInfo
-	stats    *StreamStats
-	toc      *TOCHeader
-	manifest *Manifest
-	ignores  []*regexp.Regexp
+	preflightMS int64
+	cleanupMS   int64
+	rep         *Report
+	opts        Options
+	logf        func(string, ...any)
+	eng         Engine
+	dump        *DumpInfo
+	stats       *StreamStats
+	toc         *TOCHeader
+	manifest    *Manifest
+	ignores     []*regexp.Regexp
 }
 
 // Run performs one drill and always returns a report, even when it stops early.
@@ -82,9 +84,17 @@ func RunDrill(ctx context.Context, opts Options) (*Report, error) {
 	total := msCeil(time.Since(start))
 	rep.Run.DurationMS = total
 	rep.Timing.TotalMS = total
+	rep.Timing.PreflightMS = d.preflightMS
+	rep.Timing.StartupMS = rep.Target.StartupMS
 	rep.Timing.RestoreMS = rep.Restore.DurationMS
 	rep.Timing.VerifyMS = rep.Verification.DurationMS
-	rep.Timing.Note = "restore_ms covers the restore process alone; verify_ms covers every check after it"
+	rep.Timing.CleanupMS = d.cleanupMS
+	measured := rep.Timing.PreflightMS + rep.Timing.StartupMS + rep.Timing.RestoreMS +
+		rep.Timing.VerifyMS + rep.Timing.CleanupMS
+	if over := total - measured; over > 0 {
+		rep.Timing.OverheadMS = over
+	}
+	rep.Timing.Note = "each phase is timed on its own; the phases add up to total_ms, and overhead_ms is the part of the run that belongs to none of them (sparekeydb's own start, assembly of the report)"
 	if len(rep.Verification.Checks) == 0 {
 		// The fixed check list is always present: a drill that stopped early
 		// reports every check as skipped with the reason, never omits them.
@@ -104,7 +114,9 @@ func (d *drill) execute(ctx context.Context) {
 
 	// 1. Pre-flight: read the dump without any external tool.
 	d.logf("reading %s", d.opts.DumpPath)
+	t0 := time.Now()
 	di, err := InspectDump(d.opts.DumpPath)
+	d.preflightMS += msCeil(time.Since(t0))
 	if err != nil {
 		code := "dump.unreadable"
 		if strings.Contains(err.Error(), "not a pg_dump archive") {
@@ -123,8 +135,12 @@ func (d *drill) execute(ctx context.Context) {
 	// 2. Target.
 	d.logf("starting the %s target", d.opts.TargetKind)
 	// Registered before the start so a half-started container is still removed.
-	defer d.stopEngine()
-	if err := d.startEngine(ctx); err != nil {
+	defer func() {
+		t := time.Now()
+		d.stopEngine()
+		d.cleanupMS = msCeil(time.Since(t))
+	}()
+	if err := startTarget(ctx, d); err != nil {
 		return
 	}
 
@@ -138,6 +154,7 @@ func (d *drill) execute(ctx context.Context) {
 	rep.Target.ServerVersionNum = versionNum(srv)
 
 	// 3. Archive listing, for the header and the object counts.
+	t3 := time.Now()
 	if listing, err := d.eng.ListTOC(ctx, "", di.Format); err == nil && listing != "" {
 		h := ParseTOCListing(listing)
 		d.toc = &h
@@ -170,6 +187,7 @@ func (d *drill) execute(ctx context.Context) {
 			rep.Dump.Compression = h.Compression
 		}
 	}
+	d.preflightMS += msCeil(time.Since(t3))
 
 	dumpMajor := majorOf(di.DumpedFrom)
 	serverMajor := majorOf(srv)
@@ -191,7 +209,9 @@ func (d *drill) execute(ctx context.Context) {
 
 	// 4. What the dump says it holds.
 	d.logf("reading the dump contents")
+	t4 := time.Now()
 	stats, serr := d.readStream(ctx)
+	d.preflightMS += msCeil(time.Since(t4))
 	if stats == nil {
 		stats = &StreamStats{
 			RowsByTable: map[string]int64{}, Checksum: map[string]string{},
@@ -418,11 +438,22 @@ func (d *drill) execute(ctx context.Context) {
 			wantRows[t] = stats.ChecksumRows[t]
 		}
 	}
+	wantIdent := map[string]string{}
+	for _, t := range checksumTables {
+		if d.manifest != nil {
+			if id, ok := d.manifest.TableIdents[t]; ok && id != "" {
+				wantIdent[t] = id
+				continue
+			}
+		}
+		wantIdent[t] = quoteIdentPath(t)
+	}
 	checker := &Checker{
 		Eng:            d.eng,
 		Dump:           di,
 		Exp:            exp,
 		ChecksumTables: checksumTables,
+		ChecksumIdent:  wantIdent,
 		ChecksumWant:   wantDigest,
 		ChecksumRows:   wantRows,
 		ChecksumSkip:   stats.ChecksumSkip,
@@ -436,12 +467,7 @@ func (d *drill) execute(ctx context.Context) {
 	checks, reasons := checker.RunAll(ctx)
 	rep.Verification.DurationMS = time.Since(vstart).Milliseconds()
 	rep.Verification.Checks = checks
-	for _, r := range reasons {
-		if r.Severity == SevWarn {
-			continue
-		}
-		rep.AddReason(r.Code, r.Severity, r.Message, r.Detail, r.Check, r.Object)
-	}
+	d.recordReasons(reasons)
 	summarize(rep)
 	// Completeness is a claim about the comparisons, not about a flag. A
 	// manifest that was supplied and then contradicted by a failed comparison
@@ -449,19 +475,16 @@ func (d *drill) execute(ctx context.Context) {
 	if d.manifest != nil && !completenessProven(rep.Verification.Checks) {
 		rep.Run.Completeness = CompletenessUnverified
 	}
-	d.syncTarget()
-}
-
-// completenessProven reports whether verify.completeness ended up clean: pass,
-// or warn with a caveat about the manifest's timing. A fail means the checks
-// contradicted the manifest, and a skip means there was nothing to compare.
-func completenessProven(checks []Check) bool {
-	for _, c := range checks {
-		if c.ID == "verify.completeness" {
-			return c.Status == StatusPass || c.Status == StatusWarn
-		}
+	// A check that could not run steps the verdict down, and the report has to
+	// say which one and why: an empty failure_reasons array with exit 3 leaves a
+	// pipeline guessing.
+	if skipped := rep.skippedCoreChecks(); len(skipped) > 0 {
+		rep.AddReason("verify.check_skipped", SevWarn,
+			fmt.Sprintf("%d %s could not run", len(skipped), plural(len(skipped), "check", "checks")),
+			strings.Join(skipped, "; ")+"; a verdict cannot rest on a check that never ran, so the run is restored but not proven",
+			"verification", "")
 	}
-	return false
+	d.syncTarget()
 }
 
 // --- pieces -------------------------------------------------------------
@@ -576,6 +599,20 @@ func (d *drill) startEngine(ctx context.Context) error {
 		err := fmt.Errorf("unknown target %q, use docker or local", d.opts.TargetKind)
 		d.rep.AddReason("internal.error", SevError, "unknown target", err.Error(), "target.start", "")
 		return err
+	}
+}
+
+// startTarget starts the restore target. A test replaces it to run the whole
+// drill against a fake engine, without docker and without a server.
+var startTarget = func(ctx context.Context, d *drill) error { return d.startEngine(ctx) }
+
+// recordReasons keeps every reason the checks produced, warnings included. A
+// warning is not a failure, but Finalize has to see it: verify.checksum_unverified
+// is what steps a cross-version run down to pass_unverified, and dropping
+// warnings here made that step unreachable, so the run read PASS.
+func (d *drill) recordReasons(reasons []Reason) {
+	for _, r := range reasons {
+		d.rep.AddReason(r.Code, r.Severity, r.Message, r.Detail, r.Check, r.Object)
 	}
 }
 
