@@ -29,7 +29,7 @@ Design rules behind the shape:
 ```json
 {
   "schema_version": "1.1",
-  "tool": "sparekeydb 0.1.0",
+  "tool": "sparekeydb 0.1.7",
   "captured_at": "2026-12-20T20:15:02Z",
   "source": {
     "dsn_redacted": "postgres://backup:****@db.internal:5432/shop",
@@ -106,7 +106,7 @@ statements, which leaves nothing open and is caught only by the restore.
     ]
   },
   "environment": {
-    "tool_version": "0.1.0",
+    "tool_version": "0.1.7",
     "go_version": "go1.26.6",
     "os": "linux",
     "arch": "amd64",
@@ -131,6 +131,7 @@ statements, which leaves nothing open and is caught only by the restore.
     "sha256": "9f2c...",
     "format": "custom",
     "compression": "gzip",
+    "archive_version": "1.14.0",
     "dumped_from_version": "16.4",
     "dumped_by_version": "16.4",
     "dumped_from_version_num": 160004,
@@ -302,6 +303,7 @@ username, no paths outside the dump and the artifacts.
 | `format` | `custom`, `directory`, `tar`, `plain`. Detected from the bytes. |
 | `compression` | `none`, `gzip`, `lz4`, `zstd`, `unknown`. |
 | `dumped_from_version` / `dumped_by_version` | Server and pg_dump versions from the archive header. |
+| `archive_version` | The pg_dump archive format version: the three bytes after the `PGDMP` magic, written as `major.minor.revision` (for example `1.14.0`). It describes the container the dump is stored in, not the server that made it, and it is the format version a `pg_restore` has to be new enough to read. Empty for a plain SQL dump, which has no archive header to carry it. |
 | `dump_date` | When the dump was taken, as the archive records it: the dump host's local wall clock, marked as such. The archive stores no time zone, and `pg_restore` prints that value with the zone of whichever machine reads it, so the report does not claim one. |
 | `toc` | Counts from the dump's table of contents: entries, tables, sequences, extensions, schemas, large objects, functions, indexes. The dump's own statement of what it holds. `null` when the listing was never read; see the note in the top-level table. |
 | `expected_source` | `manifest` or `dump`: what `expected` was derived from. |
