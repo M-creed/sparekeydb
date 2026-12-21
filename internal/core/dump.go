@@ -365,6 +365,8 @@ type StreamStats struct {
 // the COPY data.
 func ParseSQLStream(r io.Reader, opts StreamOpts) (*StreamStats, error) {
 	pendingAlter := ""
+	dollar := ""     // the open dollar-quote tag, when a function body is running
+	inQuote := false // inside a string literal that spans lines
 	st := &StreamStats{
 		RowsByTable:  map[string]int64{},
 		Checksum:     map[string]string{},
@@ -431,6 +433,30 @@ func ParseSQLStream(r io.Reader, opts StreamOpts) (*StreamStats, error) {
 					}
 				}
 			} else {
+				// A function body or a string literal can carry a line that looks
+				// exactly like a statement, at column 0, because pg_dump writes
+				// both verbatim. Nothing inside one may be read as a statement:
+				// a name invented here becomes a false failure on a healthy dump.
+				if dollar != "" {
+					if strings.Contains(trimmed, dollar) {
+						dollar = ""
+					}
+					continue
+				}
+				if inQuote {
+					if oddQuotes(trimmed) {
+						inQuote = false
+					}
+					continue
+				}
+				if tag, ok := dollarTag(trimmed); ok {
+					dollar = tag
+					continue
+				}
+				if oddQuotes(trimmed) {
+					inQuote = true
+					continue
+				}
 				// pg_dump writes a constraint as two lines: "ALTER TABLE ONLY
 				// t" then "    ADD CONSTRAINT name ...". The statement has to be
 				// joined before its name can be read.
@@ -708,4 +734,48 @@ func firstIdent(rest string) string {
 		return rest[:i]
 	}
 	return strings.TrimSuffix(rest, ";")
+}
+
+// dollarTag returns the dollar-quote tag that opens on this line, if any. The
+// tag can be $$ or $name$, and the body may start and end on the same line.
+func dollarTag(line string) (string, bool) {
+	for i := 0; i < len(line); i++ {
+		if line[i] != '$' {
+			continue
+		}
+		for j := i + 1; j < len(line); j++ {
+			if line[j] == '$' {
+				tag := line[i : j+1]
+				ok := true
+				for _, r := range tag[1 : len(tag)-1] {
+					if !(r == '_' || r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9') {
+						ok = false
+						break
+					}
+				}
+				if ok {
+					return tag, true
+				}
+				break
+			}
+		}
+	}
+	return "", false
+}
+
+// oddQuotes reports whether a line ends inside a single-quoted string. Two
+// quotes in a row are an escaped quote, not a close.
+func oddQuotes(line string) bool {
+	n := 0
+	for i := 0; i < len(line); i++ {
+		if line[i] != '\'' {
+			continue
+		}
+		if i+1 < len(line) && line[i+1] == '\'' {
+			i++
+			continue
+		}
+		n++
+	}
+	return n%2 == 1
 }

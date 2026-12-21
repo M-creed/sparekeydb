@@ -75,3 +75,53 @@ COMMENT ON CONSTRAINT t_pkey ON public.t IS 'ADD CONSTRAINT t_pkey PRIMARY KEY';
 		t.Fatalf("ConstraintNames = %v, want none", st.ConstraintNames)
 	}
 }
+
+// pg_dump writes a function body verbatim, so a line inside it can start at
+// column 0 and look exactly like a statement. Reading it as one invents an
+// index the dump does not have, and the presence check then fails a healthy
+// dump.
+func TestFunctionBodyLineIsNotAStatement(t *testing.T) {
+	st := parseNames(t, `CREATE FUNCTION public.make_idx() RETURNS void LANGUAGE sql AS $$
+CREATE INDEX fake_idx ON public.t (name);
+$$;
+CREATE INDEX idx_t ON public.t (name);
+`)
+	if len(st.IndexNames) != 1 || st.IndexNames[0] != "idx_t" {
+		t.Fatalf("IndexNames = %v, want [idx_t]", st.IndexNames)
+	}
+}
+
+// The same with a named tag and indented body, which must also produce nothing.
+func TestTaggedFunctionBodyProducesNoNames(t *testing.T) {
+	st := parseNames(t, `CREATE FUNCTION public.f() RETURNS void LANGUAGE plpgsql AS $body$
+BEGIN
+    ALTER TABLE ONLY public.t ADD CONSTRAINT fake_key UNIQUE (name);
+END
+$body$;
+`)
+	if len(st.ConstraintNames) != 0 || len(st.IndexNames) != 0 {
+		t.Fatalf("function body produced names: %v %v", st.ConstraintNames, st.IndexNames)
+	}
+}
+
+// pg_dump does not escape newlines inside a comment string, so the second line
+// of one starts at column 0 too.
+func TestCommentStringLiteralContinuationIsNotAStatement(t *testing.T) {
+	st := parseNames(t, `COMMENT ON TABLE public.t IS 'first line
+ALTER TABLE ONLY public.t ADD CONSTRAINT fake_key UNIQUE (name);';
+`)
+	if len(st.ConstraintNames) != 0 {
+		t.Fatalf("ConstraintNames = %v, want none", st.ConstraintNames)
+	}
+}
+
+// A real constraint after a closed string literal is still read.
+func TestStatementAfterAClosedLiteralIsRead(t *testing.T) {
+	st := parseNames(t, `COMMENT ON TABLE public.t IS 'one line';
+ALTER TABLE ONLY public.t
+    ADD CONSTRAINT t_pkey PRIMARY KEY (id);
+`)
+	if len(st.ConstraintNames) != 1 || st.ConstraintNames[0] != "t_pkey" {
+		t.Fatalf("ConstraintNames = %v, want [t_pkey]", st.ConstraintNames)
+	}
+}
