@@ -35,7 +35,10 @@ type Checker struct {
 	ChecksumRows  map[string]int64
 	// DumpRows is what the dump itself says each table holds, so a manifest
 	// table with no expected count can still be compared with something.
-	DumpRows      map[string]int64
+	DumpRows map[string]int64
+	// DumpObjects is what the dump's own statements say it holds, used when
+	// there is no archive listing: a plain SQL dump has no listing to read.
+	DumpObjects   *TOCHeader
 	ChecksumSkip  map[string]string
 	CrossVersion  bool
 	SkipChecksums bool
@@ -580,7 +583,8 @@ func (c *Checker) checkRowCountsInner(ctx context.Context) (Check, []Reason) {
 			})
 			sides = append(sides, fmt.Sprintf("%s: the dump holds %d %s and the restored table has %d", table, dumpRows, plural(int(dumpRows), "row", "rows"), restored))
 		default:
-			sides = append(sides, fmt.Sprintf("%s: no expected count in the manifest, so the %d restored rows were compared with the dump's own count and match", table, restored))
+			sides = append(sides, fmt.Sprintf("%s: no expected count in the manifest, so the %d restored %s compared with the dump's own count and %s",
+				table, restored, plural(int(restored), "row was", "rows were"), plural(int(restored), "matches", "match")))
 		}
 	}
 	for _, f := range fidelity {
@@ -1008,10 +1012,16 @@ func (c *Checker) checkConstraintsInner(ctx context.Context) (Check, []Reason) {
 	// half of the check did not run, and it may not read as if it had: a pass
 	// here claimed the dump's indexes and constraints were all present when
 	// nothing had compared them.
+	// A plain SQL dump has no archive listing, but its own statements name the
+	// indexes and constraints it holds, so the presence half can still run.
+	objects := c.TOC
+	if objects == nil {
+		objects = c.DumpObjects
+	}
 	var missing []string
 	presenceChecked := true
 	presenceNote := ""
-	if c.TOC == nil {
+	if objects == nil {
 		presenceChecked = false
 		presenceNote = "the archive listing was never read, so the dump's indexes and constraints could not be compared with the restored database"
 	} else {
@@ -1019,7 +1029,7 @@ func (c *Checker) checkConstraintsInner(ctx context.Context) (Check, []Reason) {
 			presenceChecked = false
 			presenceNote = "the restored database's index list could not be read: " + err.Error()
 		} else {
-			missing = append(missing, missingNames(c.TOC.IndexNames, have, "index")...)
+			missing = append(missing, missingNames(objects.IndexNames, have, "index")...)
 		}
 		if have, err := c.Eng.Query(ctx, qConstraintNames); err != nil {
 			presenceChecked = false
@@ -1028,7 +1038,7 @@ func (c *Checker) checkConstraintsInner(ctx context.Context) (Check, []Reason) {
 			}
 			presenceNote += "the restored database's constraint list could not be read: " + err.Error()
 		} else {
-			missing = append(missing, missingNames(c.TOC.ConstraintNames, have, "constraint")...)
+			missing = append(missing, missingNames(objects.ConstraintNames, have, "constraint")...)
 		}
 	}
 	for _, m := range missing {
@@ -1036,10 +1046,10 @@ func (c *Checker) checkConstraintsInner(ctx context.Context) (Check, []Reason) {
 	}
 
 	expected := "0 invalid"
-	if c.TOC != nil {
+	if objects != nil {
 		expected = fmt.Sprintf("0 invalid, %s and %s present",
-			countPhrase(len(c.TOC.IndexNames), "index", "indexes"),
-			countPhrase(len(c.TOC.ConstraintNames), "constraint", "constraints"))
+			countPhrase(len(objects.IndexNames), "index", "indexes"),
+			countPhrase(len(objects.ConstraintNames), "constraint", "constraints"))
 	}
 	actual := fmt.Sprintf("%s, %s, %d missing",
 		countPhrase(int(badIdx), "invalid index", "invalid indexes"),

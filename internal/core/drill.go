@@ -511,6 +511,7 @@ func (d *drill) execute(ctx context.Context) {
 	checker := &Checker{
 		Eng:               d.eng,
 		Dump:              di,
+		DumpObjects:       d.dumpObjects(stats),
 		Exp:               exp,
 		ChecksumTables:    checksumTables,
 		ChecksumRequested: d.opts.ChecksumTables,
@@ -550,6 +551,19 @@ func (d *drill) execute(ctx context.Context) {
 }
 
 // --- pieces -------------------------------------------------------------
+
+// dumpObjects is what the dump's own statements say it holds, for a dump with no
+// archive listing to read. The archive listing wins when there is one: it is the
+// dump's own record and it is what the presence half was written against.
+func (d *drill) dumpObjects(stats *StreamStats) *TOCHeader {
+	if d.toc != nil || stats == nil {
+		return nil
+	}
+	if len(stats.IndexNames) == 0 && len(stats.ConstraintNames) == 0 {
+		return nil
+	}
+	return &TOCHeader{IndexNames: stats.IndexNames, ConstraintNames: stats.ConstraintNames}
+}
 
 // dumpRoles is every role the dump says its objects belong to: from the archive
 // listing for custom, tar and directory dumps, from the OWNER TO statements for

@@ -348,10 +348,15 @@ type StreamStats struct {
 	Setvals      map[string]int64
 	Schemas      []string
 	Indexes      int
-	Functions    int
-	CopyBlocks   int
-	Owners       []string
-	Truncated    bool
+	// The plain parser counts indexes and constraints today; it also keeps
+	// their names, which is what lets verify.constraints check presence for a
+	// dump that has no archive listing to read.
+	IndexNames      []string
+	ConstraintNames []string
+	Functions       int
+	CopyBlocks      int
+	Owners          []string
+	Truncated       bool
 }
 
 // ParseSQLStream walks plain SQL as produced by pg_dump or by `pg_restore -f -`
@@ -359,6 +364,7 @@ type StreamStats struct {
 // setval positions, extensions, schemas, and an optional per-table checksum of
 // the COPY data.
 func ParseSQLStream(r io.Reader, opts StreamOpts) (*StreamStats, error) {
+	pendingAlter := ""
 	st := &StreamStats{
 		RowsByTable:  map[string]int64{},
 		Checksum:     map[string]string{},
@@ -425,6 +431,25 @@ func ParseSQLStream(r io.Reader, opts StreamOpts) (*StreamStats, error) {
 					}
 				}
 			} else {
+				// pg_dump writes a constraint as two lines: "ALTER TABLE ONLY
+				// t" then "    ADD CONSTRAINT name ...". The statement has to be
+				// joined before its name can be read.
+				if pendingAlter != "" {
+					if trimmed == "" {
+						continue
+					}
+					if n := constraintName(pendingAlter + " " + trimmed); n != "" {
+						st.ConstraintNames = appendUnique(st.ConstraintNames, n)
+					}
+					pendingAlter = ""
+					continue
+				}
+				if strings.HasPrefix(trimmed, "ALTER TABLE") &&
+					!strings.Contains(trimmed, "ADD CONSTRAINT") &&
+					!strings.Contains(trimmed, " OWNER TO ") {
+					pendingAlter = trimmed
+					continue
+				}
 				switch {
 				case strings.HasPrefix(trimmed, "COPY "):
 					name := copyTarget(trimmed)
@@ -456,9 +481,16 @@ func ParseSQLStream(r io.Reader, opts StreamOpts) (*StreamStats, error) {
 				case strings.HasPrefix(trimmed, "CREATE INDEX "),
 					strings.HasPrefix(trimmed, "CREATE UNIQUE INDEX "):
 					st.Indexes++
+					if n := indexName(trimmed); n != "" {
+						st.IndexNames = appendUnique(st.IndexNames, n)
+					}
 				case strings.HasPrefix(trimmed, "CREATE FUNCTION "),
 					strings.HasPrefix(trimmed, "CREATE OR REPLACE FUNCTION "):
 					st.Functions++
+				case strings.HasPrefix(trimmed, "ALTER ") && strings.Contains(trimmed, " ADD CONSTRAINT "):
+					if n := constraintName(trimmed); n != "" {
+						st.ConstraintNames = appendUnique(st.ConstraintNames, n)
+					}
 				case strings.HasPrefix(trimmed, "ALTER ") && strings.Contains(trimmed, " OWNER TO "):
 					if n := ownerName(trimmed); n != "" {
 						st.Owners = appendUnique(st.Owners, n)
@@ -632,4 +664,40 @@ func parseSetval(line string) (string, int64, bool) {
 		return "", 0, false
 	}
 	return seq, v, true
+}
+
+// indexName reads the name out of CREATE [UNIQUE] INDEX name ON table.
+func indexName(line string) string {
+	rest := strings.TrimPrefix(line, "CREATE ")
+	rest = strings.TrimPrefix(rest, "UNIQUE ")
+	rest = strings.TrimPrefix(rest, "INDEX ")
+	return firstIdent(rest)
+}
+
+// constraintName reads the name out of ALTER TABLE ... ADD CONSTRAINT name ...
+func constraintName(line string) string {
+	i := strings.Index(line, " ADD CONSTRAINT ")
+	if i < 0 {
+		return ""
+	}
+	return firstIdent(line[i+len(" ADD CONSTRAINT "):])
+}
+
+// firstIdent returns the first identifier of a statement, unquoted. It stops at
+// the first space, which is where the name ends for both statements above.
+func firstIdent(rest string) string {
+	rest = strings.TrimSpace(rest)
+	if rest == "" {
+		return ""
+	}
+	if rest[0] == '"' {
+		if j := strings.Index(rest[1:], "\""); j >= 0 {
+			return rest[1 : 1+j]
+		}
+		return ""
+	}
+	if i := strings.IndexAny(rest, " \t(;"); i >= 0 {
+		return rest[:i]
+	}
+	return strings.TrimSuffix(rest, ";")
 }
