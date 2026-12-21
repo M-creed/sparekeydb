@@ -578,7 +578,7 @@ func (c *Checker) checkRowCountsInner(ctx context.Context) (Check, []Reason) {
 			fidelity = append(fidelity, RowCountItem{
 				Table: table, Expected: dumpRows, Actual: restored, Delta: restored - dumpRows, Status: StatusFail,
 			})
-			sides = append(sides, fmt.Sprintf("%s: the dump holds %d rows and the restored table has %d", table, dumpRows, restored))
+			sides = append(sides, fmt.Sprintf("%s: the dump holds %d %s and the restored table has %d", table, dumpRows, plural(int(dumpRows), "row", "rows"), restored))
 		default:
 			sides = append(sides, fmt.Sprintf("%s: no expected count in the manifest, so the %d restored rows were compared with the dump's own count and match", table, restored))
 		}
@@ -592,15 +592,19 @@ func (c *Checker) checkRowCountsInner(ctx context.Context) (Check, []Reason) {
 	// table was left uncounted.
 	if len(mismatches) > 0 || len(fidelity) > 0 {
 		ch.Status = StatusFail
-		ch.Detail = fmt.Sprintf("%d of %d %s %s a different row count than %s",
-			len(mismatches)+len(fidelity), compared, plural(compared, "table", "tables"),
-			haveHas(len(mismatches)+len(fidelity)), c.ref())
+		// The denominator has to be every table that was actually compared, not
+		// only the ones the manifest counts, and the sentence has to say which
+		// number came from where: a fidelity item was compared with the dump.
+		total := compared + len(fidelity)
+		ch.Detail = fmt.Sprintf("%d of %d compared %s %s a different row count (%d against %s, %d against the dump's own count)",
+			len(mismatches)+len(fidelity), total, plural(total, "table", "tables"),
+			plural(total, "has", "have"), len(mismatches), c.ref(), len(fidelity))
 		var bits []string
 		for _, m := range mismatches {
 			bits = append(bits, fmt.Sprintf("%s %d vs %d", m.Table, m.Expected, m.Actual))
 		}
 		for _, f := range fidelity {
-			bits = append(bits, fmt.Sprintf("%s the dump holds %d rows and the restored table has %d", f.Table, f.Expected, f.Actual))
+			bits = append(bits, fmt.Sprintf("%s the dump holds %d %s and the restored table has %d", f.Table, f.Expected, plural(int(f.Expected), "row", "rows"), f.Actual))
 		}
 		reasons := []Reason{{Code: "verify.rowcount_mismatch", Severity: SevFail,
 			Message: ch.Detail, Detail: strings.Join(bits, "; "), Check: ch.ID}}
@@ -651,7 +655,7 @@ func uncountedReason(tables []string, ref string, comparedWithDump bool) Reason 
 	// count is the manifest's, without one it is the dump's own data section.
 	detail := strings.Join(tables, ", ")
 	message := ""
-	if ref == "the source manifest" {
+	if strings.Contains(ref, "source") {
 		message = fmt.Sprintf("%d %s the manifest names %s no expected row count, so %s completeness is not proven",
 			len(tables), plural(len(tables), "table", "tables"), plural(len(tables), "has", "have"),
 			plural(len(tables), "its", "their"))
@@ -660,12 +664,14 @@ func uncountedReason(tables []string, ref string, comparedWithDump bool) Reason 
 		message = fmt.Sprintf("%d %s the dump %s no row count for, so %s completeness is not proven",
 			len(tables), plural(len(tables), "table", "tables"), plural(len(tables), "carries", "carry"),
 			plural(len(tables), "its", "their"))
-		detail += "; the dump records no row count for that table, so nothing was compared for it"
+		if !comparedWithDump {
+			detail += "; the dump records no row count for that table, so nothing was compared for it"
+		}
 	}
 	if comparedWithDump {
 		detail += ", and where the dump had a count the rows were compared with the dump instead"
 	}
-	if ref == "the source manifest" {
+	if strings.Contains(ref, "source") {
 		detail += "; capture the manifest again against the source"
 	}
 	return Reason{
