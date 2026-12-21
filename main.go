@@ -129,12 +129,7 @@ func cmdCapture(args []string) int {
 	ctx, cancel := context.WithTimeout(ctx, 2*time.Hour)
 	defer cancel()
 
-	logf := func(format string, a ...any) {
-		if *quiet {
-			return
-		}
-		fmt.Fprintf(os.Stderr, "sparekeydb: "+format+"\n", a...)
-	}
+	logf := logfFor(quiet)
 
 	m, err := core.Capture(ctx, *dsn, core.CaptureOptions{
 		Digests:        *digests,
@@ -188,12 +183,7 @@ func cmdRun(args []string) int {
 	ctx, cancel := context.WithTimeout(ctx, *timeout)
 	defer cancel()
 
-	logf := func(format string, a ...any) {
-		if *quiet {
-			return
-		}
-		fmt.Fprintf(os.Stderr, "sparekeydb: "+format+"\n", a...)
-	}
+	logf := logfFor(quiet)
 
 	rep, err := core.RunDrill(ctx, core.Options{
 		DumpPath:        *dump,
@@ -229,6 +219,20 @@ func cmdRun(args []string) int {
 
 	printSummary(rep, *quiet)
 	return rep.Run.ExitCode
+}
+
+// logfFor builds the progress logger. --quiet trims progress chatter, but a
+// warning is the one line a person running a quiet command still needs: a
+// suppressed warning is a failure they only find later. Core marks warnings
+// with a "warning:" prefix so this stays one rule for every call site.
+func logfFor(quiet *bool) func(string, ...any) {
+	return func(format string, a ...any) {
+		line := fmt.Sprintf(format, a...)
+		if *quiet && !strings.HasPrefix(line, "warning:") {
+			return
+		}
+		fmt.Fprintf(os.Stderr, "sparekeydb: %s\n", line)
+	}
 }
 
 func printSummary(rep *core.Report, quiet bool) {
