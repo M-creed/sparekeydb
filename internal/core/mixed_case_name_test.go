@@ -10,9 +10,11 @@ import (
 // public."MixedCaseOrders" is the name that broke: trimming the quotes from the
 // whole name kept the opening quote and dropped the closing one, so the dump
 // side said public."MixedCaseOrders while the restored database said
-// public.MixedCaseOrders. A healthy dump then failed verify.tables with one
-// missing table and one extra table, and the manifest written by capture
-// carried the broken name as a key.
+// public.MixedCaseOrders. verify.tables did not notice, because it strips quotes
+// on both sides before comparing, so the damage was quieter: rows_by_table
+// carried the broken key in the report, the checksum sample and the note named a
+// table that does not exist, and a --checksum-tables request for the table found
+// nothing to compare.
 //
 // test/fixtures/mixed-case.sql is real pg_dump -Fp output for a database with
 // public.customers and public."MixedCaseOrders". The statements pg_restore

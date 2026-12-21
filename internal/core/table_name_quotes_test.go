@@ -1,6 +1,7 @@
 package core
 
 import (
+	"context"
 	"strings"
 	"testing"
 )
@@ -69,5 +70,26 @@ func TestTableNameWithPunctuationIsReadWhole(t *testing.T) {
 		if !found {
 			t.Fatalf("the COPY name %q is not one of the CREATE names %v", name, st.Tables)
 		}
+	}
+}
+
+// The index half of the same defect: pg_restore -l prints the index name
+// unquoted, so "INDEX public Mixed Idx postgres" read as "Mixed" and a healthy
+// archive failed verify.constraints. The statements name it, and they are what
+// the index half compares when a listing exists.
+func TestIndexWithASpaceInTheNameIsNotReportedMissing(t *testing.T) {
+	eng := &drillEngine{server: "16.4", version: "16.4", tables: "Mixed Idx"}
+	toc := &TOCHeader{IndexNames: []string{"Mixed"}}
+	stmts := &TOCHeader{IndexNames: []string{"Mixed Idx"}}
+	c := &Checker{
+		Eng:         eng,
+		Dump:        &DumpInfo{Path: "x.dump", Format: "custom"},
+		TOC:         toc,
+		DumpObjects: stmts,
+		Exp:         &Expectations{Source: "dump", Tables: []string{"public.t"}},
+	}
+	ch, reasons := c.checkConstraintsInner(context.Background())
+	if ch.Status == StatusFail {
+		t.Fatalf("verify.constraints = fail on a healthy archive: %s (reasons: %+v)", ch.Detail, reasons)
 	}
 }
