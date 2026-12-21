@@ -329,11 +329,14 @@ that could not run is present with `status: skip` and the reason.
 | `verify.extensions` | Every extension the source had is installed | Manifest or dump extensions vs `pg_extension`. |
 | `verify.checksums` | Table data matches the source | sha256 over sorted COPY text. Against the manifest's digests when it has them, otherwise against the dump. |
 | `verify.constraints` | Constraints and indexes are valid after restore | No invalid indexes or unvalidated constraints, and every index and constraint the dump names exists. |
-| `verify.completeness` | The dump held everything the source database had | The manifest comparison itself. `skip` without a manifest. |
+| `verify.completeness` | The dump held everything the source database had | The summary of the comparison checks: it takes the worst status among `verify.tables`, `rowcounts`, `sequences`, `extensions`, `checksums` and `constraints`, and names the ones that were not clean. `skip` without a manifest. |
 
 Each check carries `status` (`pass`, `warn`, `fail`, `skip`), `expected`,
 `actual`, `unit` when numeric, `detail` (one sentence), `items[]` (the per-object
-rows behind a failure), and `duration_ms`.
+rows behind a failure), and `duration_ms`. A check that skipped because it could
+not run also carries `failed_to_run: true`; a skip by configuration (no
+sequences in the source, checksums turned off) does not, and only the first kind
+moves the verdict.
 
 `items[]` shapes:
 
@@ -363,7 +366,8 @@ Stable list. New codes are added, existing ones are not renamed.
 | `environment.target_timeout` | error | The target never accepted a connection. |
 | `environment.tool_missing` | error | `pg_restore` or `psql` is not installed, or not on PATH. |
 | `manifest.invalid` | error | The manifest cannot be used: unreadable, not JSON, an unknown manifest schema, or it lists no tables. |
-| `verify.check_skipped` | warn | A check the verdict rests on (`verify.connect`, `verify.tables`, `verify.rowcounts`, `verify.constraints`) could not run, so the drill steps down from `pass` to `pass_unverified`. |
+| `verify.check_skipped` | warn | A check the verdict rests on could not run: `verify.connect`, `verify.tables`, `verify.rowcounts`, `verify.constraints`, or any check that skipped with `failed_to_run`. The drill steps down from `pass` to `pass_unverified`. |
+| `verify.checksum_unverified` | warn | Table data did not match byte for byte and the dump and server are different major versions, where a difference can be formatting rather than lost data. Allowed, but the contents are not proven, so the drill steps down to `pass_unverified`. |
 | `dump.unreadable` | error | The file is missing, empty, or not a dump pg_restore can read. |
 | `dump.unsupported_format` | error | Recognised as none of custom, tar, directory, plain SQL. |
 | `dump.truncated` | fail | The dump ends mid-section; the restore is still attempted so the report shows how much survived. |
