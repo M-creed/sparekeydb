@@ -55,6 +55,7 @@ run options:
   --timeout DURATION      whole drill timeout (default 15m)
   --keep-container        leave the container running for inspection
   --preserve-owner        restore ownership and ACLs instead of --no-owner --no-acl
+  --expect-database NAME  fail unless the dump records this database name
   --quiet                 only print the verdict
 
 Exit status:
@@ -166,6 +167,7 @@ func cmdRun(args []string) int {
 		timeout  = fs.Duration("timeout", 15*time.Minute, "whole drill timeout")
 		keep     = fs.Bool("keep-container", false, "leave the container running")
 		preserve = fs.Bool("preserve-owner", false, "restore ownership and ACLs")
+		expectDB = fs.String("expect-database", "", "the database the dump must record")
 		quiet    = fs.Bool("quiet", false, "only print the verdict")
 	)
 	var ignore stringList
@@ -201,6 +203,7 @@ func cmdRun(args []string) int {
 		Timeout:         *timeout,
 		KeepContainer:   *keep,
 		PreserveOwner:   *preserve,
+		ExpectDatabase:  *expectDB,
 		Logf:            logf,
 	})
 	if err != nil {

@@ -134,6 +134,7 @@ Both report paths default to `./sparekeydb-<run id>.json` and `.html`.
 | `--timeout DURATION` | whole drill, default 15m |
 | `--keep-container` | leave the container running for inspection |
 | `--preserve-owner` | restore ownership and ACLs instead of `--no-owner --no-acl` |
+| `--expect-database NAME` | fail unless the dump records this database name |
 
 ## What a run does
 
@@ -291,3 +292,4 @@ Without `SPAREKEYDB_DSN` the smoke test uses the docker target. With no Docker
 daemon available, `test/fake-docker/docker` can be put on PATH to exercise the
 docker code path against a local server; it is a stand-in for the CLI, not a
 Docker emulator, and proves nothing about real Docker behaviour.
+
