@@ -14,6 +14,7 @@ import (
 // a test can drive RunDrill from the dump through to the verdict.
 type drillEngine struct {
 	dbname    string
+	tocErr    error
 	server    string
 	restored  string // what COPY returns for a table
 	version   string // what the TOC listing says the dump came from
@@ -32,6 +33,9 @@ func (e *drillEngine) Restore(ctx context.Context, dumpRef, format string, args 
 	return RestoreOutcome{ExitCode: 0, Command: append([]string{"pg_restore"}, args...)}, nil
 }
 func (e *drillEngine) ListTOC(ctx context.Context, _ string, format string) (string, error) {
+	if e.tocErr != nil {
+		return "", e.tocErr
+	}
 	name := ""
 	if e.dbname != "" {
 		name = ";     dbname: " + e.dbname + "\n"

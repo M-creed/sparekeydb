@@ -262,7 +262,10 @@ func foldCompleteness(checks []Check) {
 			}
 		}
 	}
-	if len(couldNotRun) > 0 {
+	// A comparison that ran and disagreed is proof the dump is incomplete. A
+	// check that never ran cannot undo that proof, so it steps the verdict down
+	// only when nothing failed.
+	if len(couldNotRun) > 0 && worst != StatusFail {
 		checks[idx].Status = StatusSkip
 		checks[idx].Detail += "; could not run: " + strings.Join(couldNotRun, ", ")
 		return
@@ -276,6 +279,9 @@ func foldCompleteness(checks []Check) {
 			"the restored database matches a manifest", "the restored database does not match a manifest", 1)
 		if len(named) > 0 {
 			checks[idx].Detail += "; failed: " + strings.Join(named, ", ")
+		}
+		if len(couldNotRun) > 0 {
+			checks[idx].Detail += "; could not run: " + strings.Join(couldNotRun, ", ")
 		}
 	case StatusWarn:
 		checks[idx].Status = StatusWarn
@@ -948,13 +954,30 @@ func (c *Checker) checkConstraintsInner(ctx context.Context) (Check, []Reason) {
 	}
 
 	// An object that failed to restore is not invalid, it is absent, so the
-	// dump's own list is what says whether it landed.
+	// dump's own list is what says whether it landed. Without that list this
+	// half of the check did not run, and it may not read as if it had: a pass
+	// here claimed the dump's indexes and constraints were all present when
+	// nothing had compared them.
 	var missing []string
-	if c.TOC != nil {
-		if have, err := c.Eng.Query(ctx, qIndexNames); err == nil {
+	presenceChecked := true
+	presenceNote := ""
+	if c.TOC == nil {
+		presenceChecked = false
+		presenceNote = "the archive listing was never read, so the dump's indexes and constraints could not be compared with the restored database"
+	} else {
+		if have, err := c.Eng.Query(ctx, qIndexNames); err != nil {
+			presenceChecked = false
+			presenceNote = "the restored database's index list could not be read: " + err.Error()
+		} else {
 			missing = append(missing, missingNames(c.TOC.IndexNames, have, "index")...)
 		}
-		if have, err := c.Eng.Query(ctx, qConstraintNames); err == nil {
+		if have, err := c.Eng.Query(ctx, qConstraintNames); err != nil {
+			presenceChecked = false
+			if presenceNote != "" {
+				presenceNote += "; "
+			}
+			presenceNote += "the restored database's constraint list could not be read: " + err.Error()
+		} else {
 			missing = append(missing, missingNames(c.TOC.ConstraintNames, have, "constraint")...)
 		}
 	}
@@ -976,6 +999,12 @@ func (c *Checker) checkConstraintsInner(ctx context.Context) (Check, []Reason) {
 	ch.Actual = actual
 
 	if len(missing) == 0 && badIdx == 0 && badCon == 0 {
+		if !presenceChecked {
+			ch.Status = StatusSkip
+			ch.FailedToRun = true
+			ch.Detail = presenceNote
+			return ch, nil
+		}
 		ch.Status = StatusPass
 		ch.Detail = "every index and constraint is valid"
 		return ch, nil
@@ -989,6 +1018,9 @@ func (c *Checker) checkConstraintsInner(ctx context.Context) (Check, []Reason) {
 		ch.Detail = fmt.Sprintf("%d %s marked invalid", badIdx, plural(int(badIdx), "index is", "indexes are"))
 	default:
 		ch.Detail = fmt.Sprintf("%d %s not validated", badCon, plural(int(badCon), "constraint is", "constraints are"))
+	}
+	if !presenceChecked {
+		ch.Detail += "; " + presenceNote
 	}
 	return ch, []Reason{{Code: "verify.constraints_invalid", Severity: SevFail,
 		Message: "the restored database is missing indexes or constraints the dump contains",

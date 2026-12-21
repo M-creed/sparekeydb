@@ -49,6 +49,7 @@ type drill struct {
 	dump        *DumpInfo
 	stats       *StreamStats
 	toc         *TOCHeader
+	tocErr      error
 	manifest    *Manifest
 	ignores     []*regexp.Regexp
 }
@@ -153,7 +154,13 @@ func (d *drill) execute(ctx context.Context) {
 
 	// 3. Archive listing, for the header and the object counts.
 	t3 := time.Now()
-	if listing, err := d.eng.ListTOC(ctx, "", di.Format); err == nil && listing != "" {
+	// The listing is the only thing that says which objects the dump holds. When
+	// it cannot be read, the report may not show zeros as if it had counted
+	// them, and the checks that compare against it have to say they did not run.
+	if listing, err := d.eng.ListTOC(ctx, "", di.Format); err != nil {
+		d.tocErr = err
+		rep.Notes = append(rep.Notes, "the archive listing could not be read ("+err.Error()+"), so the dump's object counts are unknown and its indexes and constraints could not be compared with the restored database")
+	} else if listing != "" {
 		h := ParseTOCListing(listing)
 		d.toc = &h
 		// --expect-database is about the dump itself, so it is checked here,
