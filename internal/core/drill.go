@@ -35,7 +35,7 @@ type Options struct {
 	Logf            func(format string, a ...any)
 }
 
-const ToolVersion = "0.1.1"
+const ToolVersion = "0.1.2"
 
 type drill struct {
 	rep      *Report
@@ -164,7 +164,7 @@ func (d *drill) execute(ctx context.Context) {
 			// keep the DumpInfo in step with the report: the manifest ordering
 			// check compares against this date
 			di.Date = h.ArchiveDate
-			rep.Dump.DumpDate = h.ArchiveDate
+			rep.Dump.DumpDate = DumpDateLabel(h.ArchiveDate)
 		}
 		if di.Compression == "" && h.Compression != "" {
 			rep.Dump.Compression = h.Compression

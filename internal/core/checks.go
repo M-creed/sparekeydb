@@ -816,27 +816,98 @@ func (c *Checker) checkCompleteness(ctx context.Context) (Check, []Reason) {
 	// cannot have, and a manifest taken long before it can miss rows the dump
 	// does have. Both would show up as mismatches that are not the backup's
 	// fault, so they are called out here rather than left to the counts.
+	//
+	// The two sides are not the same kind of value. The manifest records a real
+	// instant in UTC. The archive records the dump host's wall clock with no
+	// zone at all, so the instant it names is only known to within the range of
+	// offsets a machine can have. Comparing the wall clock as though it were
+	// UTC made the same dump look two hours older on a UTC machine than on a
+	// Cairo one, which fired this warning on a dump taken one second after the
+	// manifest. The comparison below covers the whole range instead: it warns
+	// only when the gap holds for every offset the dump host could have used.
 	if c.Dump != nil {
 		mt, mok := parseLooseTime(m.CapturedAt)
-		dt, dok := parseLooseTime(c.Dump.Date)
-		switch {
-		case mok && dok && mt.After(dt):
-			ch.Status = StatusWarn
-			ch.Detail = "the manifest was captured after the dump was taken, so its counts may include rows the dump cannot have"
-			return ch, []Reason{{Code: "manifest.after_dump", Severity: SevWarn,
-				Message: "the manifest was captured after the dump",
-				Detail:  "captured " + m.CapturedAt + ", dump taken " + c.Dump.Date,
-				Check:   ch.ID}}
-		case mok && dok && dt.Sub(mt) > time.Hour:
-			ch.Status = StatusWarn
-			ch.Detail = "the manifest was captured " + shortDuration(dt.Sub(mt)) + " before the dump; rows changed in between will show as mismatches"
-			return ch, []Reason{{Code: "manifest.stale", Severity: SevWarn,
-				Message: "the manifest is older than the dump by " + shortDuration(dt.Sub(mt)),
-				Detail:  "captured " + m.CapturedAt + ", dump taken " + c.Dump.Date + "; capture immediately before pg_dump for a clean comparison",
-				Check:   ch.ID}}
+		wt, wok := parseArchiveWallClock(c.Dump.Date)
+		if mok && wok {
+			earliest := wt.Add(-maxUTCOffset) // the dump host ran at UTC+14
+			latest := wt.Add(-minUTCOffset)   // the dump host ran at UTC-12
+			switch {
+			case latest.Before(mt.Add(-time.Hour)):
+				ch.Status = StatusWarn
+				ch.Detail = "the manifest was captured after the dump was taken, so its counts may include rows the dump cannot have"
+				return ch, []Reason{{Code: "manifest.after_dump", Severity: SevWarn,
+					Message: "the manifest was captured after the dump",
+					Detail:  "captured " + m.CapturedAt + ", dump taken " + c.Dump.Date,
+					Check:   ch.ID}}
+			case earliest.Sub(mt) > time.Hour:
+				gap := earliest.Sub(mt)
+				ch.Status = StatusWarn
+				ch.Detail = "the manifest was captured at least " + shortDuration(gap) + " before the dump; rows changed in between will show as mismatches"
+				return ch, []Reason{{Code: "manifest.stale", Severity: SevWarn,
+					Message: "the manifest is older than the dump by at least " + shortDuration(gap),
+					Detail:  "captured " + m.CapturedAt + ", dump taken " + c.Dump.Date + "; capture immediately before pg_dump for a clean comparison",
+					Check:   ch.ID}}
+			}
 		}
 	}
 	return ch, nil
+}
+
+// The widest UTC offsets a machine can be set to: UTC-12 to UTC+14. A wall
+// clock read without a zone can be that far from the instant it came from.
+const (
+	minUTCOffset = -12 * time.Hour
+	maxUTCOffset = 14 * time.Hour
+)
+
+// parseArchiveWallClock reads a pg_restore archive timestamp as the wall clock
+// it is. pg_dump records the dump host's local time and no zone, and pg_restore
+// prints it back with the name of the zone on whichever machine reads it, so a
+// trailing UTC or EET says nothing about the dump. The components are returned
+// on a UTC clock, which carries the wall clock without claiming it happened at
+// that instant.
+func parseArchiveWallClock(v string) (time.Time, bool) {
+	v = strings.TrimSpace(v)
+	if v == "" {
+		return time.Time{}, false
+	}
+	f := strings.Fields(v)
+	if n := len(f); n > 2 && isZoneToken(f[n-1]) {
+		f = f[:n-1]
+	}
+	s := strings.Join(f, " ")
+	for _, layout := range []string{
+		"2006-01-02 15:04:05.999999999",
+		"2006-01-02 15:04:05",
+		"2006-01-02T15:04:05",
+	} {
+		if t, err := time.ParseInLocation(layout, s, time.UTC); err == nil {
+			return t, true
+		}
+	}
+	return time.Time{}, false
+}
+
+// isZoneToken reports whether a field is a zone name or an offset rather than
+// part of the date: UTC, GMT, EET, +02, -0500, +02:00.
+func isZoneToken(s string) bool {
+	if s == "" {
+		return false
+	}
+	if s[0] == '+' || s[0] == '-' {
+		for _, r := range s[1:] {
+			if (r < '0' || r > '9') && r != ':' {
+				return false
+			}
+		}
+		return true
+	}
+	for _, r := range s {
+		if r < 'A' || r > 'Z' {
+			return false
+		}
+	}
+	return true
 }
 
 func shortDuration(d time.Duration) string {

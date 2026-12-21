@@ -30,6 +30,19 @@ type DumpInfo struct {
 	HeaderOK    bool
 }
 
+// DumpDateNote marks a dump time for what it is. The archive records the dump
+// host's local time and no zone, so the report says so instead of attaching the
+// zone of whichever machine happens to be reading the file.
+const DumpDateNote = " (dump host local time)"
+
+// DumpDateLabel renders the archive timestamp for the report and the JSON.
+func DumpDateLabel(raw string) string {
+	if t, ok := parseArchiveWallClock(raw); ok {
+		return t.Format("2006-01-02 15:04:05") + DumpDateNote
+	}
+	return raw
+}
+
 // DetectFormat identifies the dump format from the bytes, not the extension.
 func DetectFormat(path string) (string, error) {
 	st, err := os.Stat(path)
