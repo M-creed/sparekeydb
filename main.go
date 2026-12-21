@@ -125,6 +125,13 @@ func cmdCapture(args []string) int {
 		fmt.Fprintln(os.Stderr, "sparekeydb capture: --dsn is required")
 		return 2
 	}
+	// --digest-tables names the tables to hash; without --digests it used to be
+	// read and then ignored, which looks exactly like a manifest that hashed
+	// them. It implies --digests, and the log says so.
+	if strings.TrimSpace(*digTables) != "" && !*digests {
+		*digests = true
+		logfFor(quiet)("--digest-tables implies --digests, so only the tables it names are hashed")
+	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
