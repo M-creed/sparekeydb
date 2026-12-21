@@ -1,18 +1,18 @@
 {
   "schema_version": "1.1",
   "run": {
-    "id": "sk-20261220T211725Z-2cc0a1",
-    "started_at": "2026-12-20T21:17:25Z",
-    "finished_at": "2026-12-20T21:17:25Z",
-    "duration_ms": 558,
+    "id": "sk-20261221T133151Z-a332bc",
+    "started_at": "2026-12-21T13:31:51Z",
+    "finished_at": "2026-12-21T13:31:52Z",
+    "duration_ms": 728,
     "result": "pass",
     "exit_code": 0,
     "completeness": "verified",
     "failure_reasons": []
   },
   "environment": {
-    "tool_version": "0.1.0",
-    "go_version": "go1.26.6",
+    "tool_version": "0.1.5",
+    "go_version": "go1.26.11",
     "os": "linux",
     "arch": "amd64",
     "cpus": 1,
@@ -22,7 +22,7 @@
   },
   "manifest": {
     "path": "/tmp/reports/example-manifest.json",
-    "captured_at": "2026-12-20T21:17:25Z",
+    "captured_at": "2026-12-21T13:31:45Z",
     "source_version": "14.25 (Ubuntu 14.25-0ubuntu0.22.04.2)",
     "database": "sk_src",
     "tables": 5,
@@ -31,13 +31,13 @@
   },
   "dump": {
     "path": "test/fixtures/good.dump",
-    "size_bytes": 91202,
-    "sha256": "04b357e11412ca1bad10b488c342e20f5b5fae63c813ecd30da334a3642a18e3",
+    "size_bytes": 91327,
+    "sha256": "09c16c1716b43a44e08277e9d7a09e21c716d14f427f81bed636cce8fa59a416",
     "format": "custom",
     "compression": "gzip",
     "dumped_from_version": "14.25 (Ubuntu 14.25-0ubuntu0.22.04.2)",
     "dumped_by_version": "14.25 (Ubuntu 14.25-0ubuntu0.22.04.2)",
-    "dump_date": "2026-12-20 23:17:06 EET",
+    "dump_date": "2026-12-21 15:31:45 (dump host local time)",
     "archive_version": "1.14.0",
     "toc": {
       "entries_total": 39,
@@ -69,19 +69,19 @@
   "target": {
     "engine": "local",
     "host": "127.0.0.1",
-    "port": 55432,
-    "database": "sparekeydb_6626bacd",
+    "port": 5433,
+    "database": "sparekeydb_b23969d1",
     "server_version": "14.25 (Ubuntu 14.25-0ubuntu0.22.04.2)",
-    "startup_ms": 53,
+    "startup_ms": 161,
     "kept": false
   },
   "restore": {
-    "started_at": "2026-12-20T21:17:25Z",
+    "started_at": "2026-12-21T13:31:51Z",
     "duration_ms": 50,
     "command": [
       "pg_restore",
       "-d",
-      "postgres://postgres@127.0.0.1:55432/sparekeydb_6626bacd",
+      "postgres://postgres@127.0.0.1:5433/sparekeydb_b23969d1",
       "--no-owner",
       "--no-acl",
       "test/fixtures/good.dump"
@@ -96,11 +96,11 @@
     "errors": []
   },
   "verification": {
-    "started_at": "2026-12-20T21:17:25Z",
-    "duration_ms": 321,
+    "started_at": "2026-12-21T13:31:51Z",
+    "duration_ms": 364,
     "summary": {
-      "pass": 8,
-      "warn": 1,
+      "pass": 9,
+      "warn": 0,
       "fail": 0,
       "skip": 0,
       "total": 9
@@ -114,7 +114,7 @@
         "actual": "1",
         "detail": "",
         "items": [],
-        "duration_ms": 21
+        "duration_ms": 18
       },
       {
         "id": "verify.version",
@@ -124,7 +124,7 @@
         "actual": "dump 14.25, server 14.25",
         "detail": "same major version",
         "items": [],
-        "duration_ms": 19
+        "duration_ms": 16
       },
       {
         "id": "verify.tables",
@@ -135,7 +135,7 @@
         "unit": "tables",
         "detail": "all 5 tables from the source are present",
         "items": [],
-        "duration_ms": 21
+        "duration_ms": 22
       },
       {
         "id": "verify.rowcounts",
@@ -146,7 +146,7 @@
         "unit": "rows",
         "detail": "all 5 tables match the source row for row (18530 rows)",
         "items": [],
-        "duration_ms": 23
+        "duration_ms": 38
       },
       {
         "id": "verify.sequences",
@@ -157,7 +157,7 @@
         "unit": "sequences",
         "detail": "all 3 sequence positions match the source",
         "items": [],
-        "duration_ms": 22
+        "duration_ms": 19
       },
       {
         "id": "verify.extensions",
@@ -183,7 +183,7 @@
         "actual": "5 of 5 tables match",
         "detail": "5 tables match the source byte for byte",
         "items": [],
-        "duration_ms": 109
+        "duration_ms": 99
       },
       {
         "id": "verify.constraints",
@@ -193,32 +193,36 @@
         "actual": "0 invalid indexes, 0 unvalidated constraints, 0 missing",
         "detail": "every index and constraint is valid",
         "items": [],
-        "duration_ms": 61
+        "duration_ms": 56
       },
       {
         "id": "verify.completeness",
         "title": "The dump held everything the source database had",
-        "status": "warn",
-        "expected": "manifest captured 2026-12-20T21:17:25Z",
+        "status": "pass",
+        "expected": "manifest captured 2026-12-21T13:31:45Z",
         "actual": "5 tables, 18530 rows, 3 sequences",
-        "detail": "the manifest was captured after the dump was taken, so its counts may include rows the dump cannot have",
+        "detail": "the restored database matches a manifest taken on sk_src at 2026-12-21T13:31:45Z, with data digests compared on 5 tables",
         "items": [],
         "duration_ms": 0
       }
     ]
   },
   "timing": {
+    "preflight_ms": 39,
+    "startup_ms": 161,
     "restore_ms": 50,
-    "verify_ms": 321,
-    "total_ms": 558,
-    "note": "restore_ms covers the restore process alone; verify_ms covers every check after it"
+    "verify_ms": 364,
+    "cleanup_ms": 48,
+    "overhead_ms": 66,
+    "total_ms": 728,
+    "note": "each phase is timed on its own and rounded up to the nearest millisecond, so the phases can add up to more than total_ms by up to one millisecond per phase; overhead_ms is the part of the run that belongs to none of them (sparekeydb's own start, assembly of the report)"
   },
   "artifacts": {
     "json": "docs/examples/pass.json",
     "html": "docs/examples/pass.html"
   },
   "notes": [
-    "completeness was checked against a manifest captured at 2026-12-20T21:17:25Z",
+    "completeness was checked against a manifest captured at 2026-12-21T13:31:45Z",
     "ownership and ACLs were not restored (--no-owner --no-acl); pass --preserve-owner to include them",
     "checksums compare 5 tables against the manifest's digests"
   ]

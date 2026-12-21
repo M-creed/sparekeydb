@@ -1,10 +1,10 @@
 {
   "schema_version": "1.1",
   "run": {
-    "id": "sk-20261220T211727Z-27871e",
-    "started_at": "2026-12-20T21:17:27Z",
-    "finished_at": "2026-12-20T21:17:28Z",
-    "duration_ms": 425,
+    "id": "sk-20261221T133152Z-415a20",
+    "started_at": "2026-12-21T13:31:52Z",
+    "finished_at": "2026-12-21T13:31:53Z",
+    "duration_ms": 478,
     "result": "pass_unverified",
     "exit_code": 3,
     "completeness": "unverified",
@@ -12,15 +12,15 @@
       {
         "code": "restore.roles_missing",
         "severity": "warn",
-        "message": "the dump expects 1 role that the target does not have",
-        "detail": "the target does not have app_owner; ownership was not restored (--no-owner --no-acl), so pg_restore reported nothing about them. Pass --preserve-owner to restore ownership and see the errors",
+        "message": "the dump's objects belong to 1 role the target does not have (counted from object owners; roles named only in grants are not included)",
+        "detail": "the target does not have app_owner; ownership was not restored (--no-owner --no-acl), so pg_restore reported nothing about them. Pass --preserve-owner to restore ownership and see the errors; the roles counted here are the ones named as object owners in the dump",
         "check": "restore"
       }
     ]
   },
   "environment": {
-    "tool_version": "0.1.0",
-    "go_version": "go1.26.6",
+    "tool_version": "0.1.5",
+    "go_version": "go1.26.11",
     "os": "linux",
     "arch": "amd64",
     "cpus": 1,
@@ -30,13 +30,13 @@
   },
   "dump": {
     "path": "test/fixtures/missing-role.dump",
-    "size_bytes": 2705,
-    "sha256": "4aceb3765e29b1775759bc6d4219034de834d6b6606b8666116c45bede360161",
+    "size_bytes": 2715,
+    "sha256": "b78dc2d9fe818796309f097b0337a06c567e31ac25abdf741fb8f4a0d025eee5",
     "format": "custom",
     "compression": "gzip",
     "dumped_from_version": "14.25 (Ubuntu 14.25-0ubuntu0.22.04.2)",
     "dumped_by_version": "14.25 (Ubuntu 14.25-0ubuntu0.22.04.2)",
-    "dump_date": "2026-12-20 23:17:07 EET",
+    "dump_date": "2026-12-21 15:31:46 (dump host local time)",
     "archive_version": "1.14.0",
     "toc": {
       "entries_total": 11,
@@ -60,19 +60,19 @@
   "target": {
     "engine": "local",
     "host": "127.0.0.1",
-    "port": 55432,
-    "database": "sparekeydb_04e5c8eb",
+    "port": 5433,
+    "database": "sparekeydb_5141c1d2",
     "server_version": "14.25 (Ubuntu 14.25-0ubuntu0.22.04.2)",
-    "startup_ms": 56,
+    "startup_ms": 103,
     "kept": false
   },
   "restore": {
-    "started_at": "2026-12-20T21:17:27Z",
-    "duration_ms": 23,
+    "started_at": "2026-12-21T13:31:52Z",
+    "duration_ms": 22,
     "command": [
       "pg_restore",
       "-d",
-      "postgres://postgres@127.0.0.1:55432/sparekeydb_04e5c8eb",
+      "postgres://postgres@127.0.0.1:5433/sparekeydb_5141c1d2",
       "--no-owner",
       "--no-acl",
       "test/fixtures/missing-role.dump"
@@ -87,7 +87,7 @@
     "errors": []
   },
   "verification": {
-    "started_at": "2026-12-20T21:17:27Z",
+    "started_at": "2026-12-21T13:31:52Z",
     "duration_ms": 224,
     "summary": {
       "pass": 7,
@@ -115,7 +115,7 @@
         "actual": "dump 14.25, server 14.25",
         "detail": "same major version",
         "items": [],
-        "duration_ms": 19
+        "duration_ms": 17
       },
       {
         "id": "verify.tables",
@@ -124,9 +124,9 @@
         "expected": 1,
         "actual": 1,
         "unit": "tables",
-        "detail": "all 1 tables from the dump are present",
+        "detail": "1 table from the dump is present",
         "items": [],
-        "duration_ms": 20
+        "duration_ms": 17
       },
       {
         "id": "verify.rowcounts",
@@ -135,9 +135,9 @@
         "expected": 3,
         "actual": 3,
         "unit": "rows",
-        "detail": "all 1 tables match the dump row for row (3 rows)",
+        "detail": "1 table matches the dump row for row (3 rows)",
         "items": [],
-        "duration_ms": 20
+        "duration_ms": 35
       },
       {
         "id": "verify.sequences",
@@ -146,9 +146,9 @@
         "expected": 1,
         "actual": 1,
         "unit": "sequences",
-        "detail": "all 1 sequence positions match the dump",
+        "detail": "1 sequence position matches the dump",
         "items": [],
-        "duration_ms": 21
+        "duration_ms": 17
       },
       {
         "id": "verify.extensions",
@@ -158,27 +158,27 @@
         "actual": null,
         "detail": "the dump installs no extensions",
         "items": [],
-        "duration_ms": 19
+        "duration_ms": 15
       },
       {
         "id": "verify.checksums",
         "title": "Table data matches the dump",
         "status": "pass",
         "expected": "sha256 of sorted COPY rows",
-        "actual": "1 of 1 tables match",
-        "detail": "1 table match the dump byte for byte",
+        "actual": "1 of 1 table matches",
+        "detail": "1 table matches the dump byte for byte",
         "items": [],
-        "duration_ms": 20
+        "duration_ms": 17
       },
       {
         "id": "verify.constraints",
         "title": "Constraints and indexes are valid after restore",
         "status": "pass",
-        "expected": "0 invalid, 0 indexes and 1 constraints present",
+        "expected": "0 invalid, 0 indexes and 1 constraint present",
         "actual": "0 invalid indexes, 0 unvalidated constraints, 0 missing",
         "detail": "every index and constraint is valid",
         "items": [],
-        "duration_ms": 61
+        "duration_ms": 50
       },
       {
         "id": "verify.completeness",
@@ -193,10 +193,14 @@
     ]
   },
   "timing": {
-    "restore_ms": 23,
+    "preflight_ms": 31,
+    "startup_ms": 103,
+    "restore_ms": 22,
     "verify_ms": 224,
-    "total_ms": 425,
-    "note": "restore_ms covers the restore process alone; verify_ms covers every check after it"
+    "cleanup_ms": 38,
+    "overhead_ms": 60,
+    "total_ms": 478,
+    "note": "each phase is timed on its own and rounded up to the nearest millisecond, so the phases can add up to more than total_ms by up to one millisecond per phase; overhead_ms is the part of the run that belongs to none of them (sparekeydb's own start, assembly of the report)"
   },
   "artifacts": {
     "json": "docs/examples/warn-roles.json",
@@ -205,6 +209,6 @@
   "notes": [
     "no manifest was supplied: the restore was checked against the dump's own contents, which cannot show data the dump never had",
     "ownership and ACLs were not restored (--no-owner --no-acl); pass --preserve-owner to include them",
-    "checksums cover 1 sampled tables: public.app_data"
+    "checksums cover 1 sampled table: public.app_data"
   ]
 }

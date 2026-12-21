@@ -1,9 +1,9 @@
 {
   "schema_version": "1.1",
   "run": {
-    "id": "sk-20261220T211728Z-38eb64",
-    "started_at": "2026-12-20T21:17:28Z",
-    "finished_at": "2026-12-20T21:17:28Z",
+    "id": "sk-20261221T133153Z-ebd332",
+    "started_at": "2026-12-21T13:31:53Z",
+    "finished_at": "2026-12-21T13:31:53Z",
     "duration_ms": 1,
     "result": "error",
     "exit_code": 2,
@@ -19,8 +19,8 @@
     ]
   },
   "environment": {
-    "tool_version": "0.1.0",
-    "go_version": "go1.26.6",
+    "tool_version": "0.1.5",
+    "go_version": "go1.26.11",
     "os": "linux",
     "arch": "amd64",
     "cpus": 1,
@@ -28,21 +28,12 @@
   },
   "dump": {
     "path": "test/fixtures/good.dump",
-    "size_bytes": 91202,
-    "sha256": "04b357e11412ca1bad10b488c342e20f5b5fae63c813ecd30da334a3642a18e3",
+    "size_bytes": 91327,
+    "sha256": "09c16c1716b43a44e08277e9d7a09e21c716d14f427f81bed636cce8fa59a416",
     "format": "custom",
     "compression": "",
     "archive_version": "1.14.0",
-    "toc": {
-      "entries_total": 0,
-      "tables": 0,
-      "sequences": 0,
-      "extensions": null,
-      "schemas": null,
-      "large_objects": 0,
-      "functions": 0,
-      "indexes": 0
-    },
+    "toc": null,
     "expected_source": "",
     "expected": {
       "tables": 0,
@@ -104,7 +95,7 @@
       },
       {
         "id": "verify.tables",
-        "title": "Every table in the dump exists after restore",
+        "title": "Every table the dump had exists after restore",
         "status": "skip",
         "expected": "-",
         "actual": "not run",
@@ -134,7 +125,7 @@
       },
       {
         "id": "verify.extensions",
-        "title": "Every extension in the dump is installed",
+        "title": "Every extension the dump had is installed",
         "status": "skip",
         "expected": "-",
         "actual": "not run",
@@ -175,10 +166,14 @@
     ]
   },
   "timing": {
+    "preflight_ms": 0,
+    "startup_ms": 0,
     "restore_ms": 0,
     "verify_ms": 0,
+    "cleanup_ms": 0,
+    "overhead_ms": 1,
     "total_ms": 1,
-    "note": "restore_ms covers the restore process alone; verify_ms covers every check after it"
+    "note": "each phase is timed on its own and rounded up to the nearest millisecond, so the phases can add up to more than total_ms by up to one millisecond per phase; overhead_ms is the part of the run that belongs to none of them (sparekeydb's own start, assembly of the report)"
   },
   "artifacts": {
     "json": "docs/examples/error.json",
