@@ -29,6 +29,7 @@ type TOCHeader struct {
 	Entries         int
 	Format          string
 	Compression     string
+	DBName          string
 	DumpedFrom      string
 	DumpedBy        string
 	ArchiveDate     string
@@ -86,6 +87,10 @@ func ParseTOCListing(s string) TOCHeader {
 		if strings.HasPrefix(line, ";") {
 			body := strings.TrimSpace(strings.TrimPrefix(line, ";"))
 			switch {
+			case strings.HasPrefix(body, "dbname:"):
+				// The archive records the database it came from. It is what
+				// lets the drill notice that a manifest describes another one.
+				h.DBName = strings.TrimSpace(strings.TrimPrefix(body, "dbname:"))
 			case strings.HasPrefix(body, "Dumped from database version:"):
 				h.DumpedFrom = strings.TrimSpace(strings.TrimPrefix(body, "Dumped from database version:"))
 			case strings.HasPrefix(body, "Dumped by pg_dump version:"):

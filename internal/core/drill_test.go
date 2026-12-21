@@ -13,6 +13,7 @@ import (
 // drillEngine is a target that answers the drill without docker or a server, so
 // a test can drive RunDrill from the dump through to the verdict.
 type drillEngine struct {
+	dbname    string
 	server    string
 	restored  string // what COPY returns for a table
 	version   string // what the TOC listing says the dump came from
@@ -31,7 +32,11 @@ func (e *drillEngine) Restore(ctx context.Context, dumpRef, format string, args 
 	return RestoreOutcome{ExitCode: 0, Command: append([]string{"pg_restore"}, args...)}, nil
 }
 func (e *drillEngine) ListTOC(ctx context.Context, _ string, format string) (string, error) {
-	return "; Archive created at 2026-12-21 03:48:25 EET\n" +
+	name := ""
+	if e.dbname != "" {
+		name = ";     dbname: " + e.dbname + "\n"
+	}
+	return name + "; Archive created at 2026-12-21 03:48:25 EET\n" +
 		";     Dumped from database version: " + e.version + "\n" +
 		";     Dumped by pg_dump version: " + e.version + "\n", nil
 }
@@ -552,5 +557,149 @@ func TestManifestWithOneCountedTableStillNamesTheOther(t *testing.T) {
 	// uncounted table is named, and that the run does not pass.
 	if rep.Run.Result == ResultPass {
 		t.Fatalf("verdict = %s, want anything but a clean pass", rep.Run.Result)
+	}
+}
+
+// The archive records the database it came from. A manifest captured on a
+// different database cannot prove anything about this dump, so the drill must
+// fail and name both databases rather than comparing against the wrong numbers.
+func TestManifestForAnotherDatabaseFails(t *testing.T) {
+	eng := &drillEngine{server: "16.4", version: "16.4", restored: "1\n", dbname: "h1_src"}
+	useEngine(t, eng)
+
+	path := filepath.Join(t.TempDir(), "other.manifest.json")
+	body := `{
+  "schema_version": "` + SchemaVersion + `",
+  "tool": "hand made",
+  "captured_at": "2026-12-21T06:00:00Z",
+  "source": {"database": "shop", "server_version": "16.4"},
+  "tables": ["public.t"],
+  "rows_by_table": {"public.t": 1},
+  "rows_total": 1,
+  "schemas": ["public"],
+  "extensions": [],
+  "sequences": {},
+  "digests": {},
+  "digest_algorithm": "sha256"
+}`
+	if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	rep, err := RunDrill(context.Background(), Options{
+		DumpPath:     "../../test/fixtures/good.dump",
+		TargetKind:   "docker",
+		ManifestPath: path,
+		Logf:         func(string, ...any) {},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rep.Run.ExitCode != 1 {
+		t.Fatalf("exit code = %d, want 1", rep.Run.ExitCode)
+	}
+	var found *Reason
+	for i := range rep.Run.FailureReasons {
+		if rep.Run.FailureReasons[i].Code == "manifest.wrong_database" {
+			found = &rep.Run.FailureReasons[i]
+		}
+	}
+	if found == nil {
+		t.Fatalf("no manifest.wrong_database reason: %+v", rep.Run.FailureReasons)
+	}
+	for _, want := range []string{"shop", "h1_src"} {
+		if !strings.Contains(found.Detail, want) {
+			t.Fatalf("detail %q does not name %q", found.Detail, want)
+		}
+	}
+}
+
+// --expect-database makes the dump's own name part of what the run checks.
+func TestExpectDatabase(t *testing.T) {
+	eng := &drillEngine{server: "16.4", version: "16.4", restored: "1\n", dbname: "shop"}
+	useEngine(t, eng)
+	rep, err := RunDrill(context.Background(), Options{
+		DumpPath:       "../../test/fixtures/good.dump",
+		TargetKind:     "docker",
+		ExpectDatabase: "prod",
+		Logf:           func(string, ...any) {},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rep.Run.ExitCode != 1 {
+		t.Fatalf("exit code = %d, want 1", rep.Run.ExitCode)
+	}
+	ok := false
+	for _, r := range rep.Run.FailureReasons {
+		if r.Code == "manifest.wrong_database" && strings.Contains(r.Detail, "prod") && strings.Contains(r.Detail, "shop") {
+			ok = true
+		}
+	}
+	if !ok {
+		t.Fatalf("expected a reason naming prod and shop: %+v", rep.Run.FailureReasons)
+	}
+
+	eng.dbname = "shop"
+	rep, err = RunDrill(context.Background(), Options{
+		DumpPath:       "../../test/fixtures/good.dump",
+		TargetKind:     "docker",
+		ExpectDatabase: "shop",
+		Logf:           func(string, ...any) {},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range rep.Run.FailureReasons {
+		if r.Code == "manifest.wrong_database" {
+			t.Fatalf("a matching database still failed: %+v", r)
+		}
+	}
+}
+
+// A plain SQL dump carries no database name. That format cannot support the
+// check, so the drill says so in a note instead of pretending it verified it.
+func TestPlainSQLDumpRecordsNoDatabaseName(t *testing.T) {
+	eng := &drillEngine{server: "16.4", version: "16.4", restored: "1\n"}
+	useEngine(t, eng)
+	path := filepath.Join(t.TempDir(), "m.manifest.json")
+	body := `{
+  "schema_version": "` + SchemaVersion + `",
+  "tool": "hand made",
+  "captured_at": "2026-12-21T06:00:00Z",
+  "source": {"database": "shop", "server_version": "16.4"},
+  "tables": ["public.t"],
+  "rows_by_table": {"public.t": 1},
+  "rows_total": 1,
+  "schemas": ["public"],
+  "extensions": [],
+  "sequences": {},
+  "digests": {},
+  "digest_algorithm": "sha256"
+}`
+	if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	rep, err := RunDrill(context.Background(), Options{
+		DumpPath:     "../../test/fixtures/good.dump",
+		TargetKind:   "docker",
+		ManifestPath: path,
+		Logf:         func(string, ...any) {},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	joined := strings.Join(rep.Notes, "\n")
+	if !strings.Contains(joined, "records no database name") {
+		t.Fatalf("notes do not say the name could not be checked: %q", joined)
+	}
+	if rep.Run.ExitCode != 0 {
+		t.Fatalf("a note must not fail the run: exit %d %+v", rep.Run.ExitCode, rep.Run.FailureReasons)
+	}
+}
+
+func TestParseTOCListingReadsDBName(t *testing.T) {
+	h := ParseTOCListing(";     dbname: shop\n;     Dumped from database version: 16.4\n")
+	if h.DBName != "shop" {
+		t.Fatalf("DBName = %q, want shop", h.DBName)
 	}
 }

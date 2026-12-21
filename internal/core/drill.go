@@ -32,7 +32,9 @@ type Options struct {
 	Timeout         time.Duration
 	KeepContainer   bool
 	PreserveOwner   bool
-	Logf            func(format string, a ...any)
+	// ExpectDatabase, when set, is the database name the dump must record.
+	ExpectDatabase string
+	Logf           func(format string, a ...any)
 }
 
 const ToolVersion = "0.1.4"
@@ -154,6 +156,15 @@ func (d *drill) execute(ctx context.Context) {
 	if listing, err := d.eng.ListTOC(ctx, "", di.Format); err == nil && listing != "" {
 		h := ParseTOCListing(listing)
 		d.toc = &h
+		// --expect-database is about the dump itself, so it is checked here,
+		// with or without a manifest to compare against.
+		if d.opts.ExpectDatabase != "" && h.DBName != "" && h.DBName != d.opts.ExpectDatabase {
+			rep.AddReason("manifest.wrong_database", SevFail,
+				"the dump is not from the database you expected",
+				"expected "+d.opts.ExpectDatabase+", dump: "+h.DBName,
+				"manifest", h.DBName)
+			return
+		}
 		if h.DumpedFrom != "" {
 			di.DumpedFrom = h.DumpedFrom
 		}
@@ -280,6 +291,24 @@ func (d *drill) execute(ctx context.Context) {
 			RowsTotal:   m.RowsTotal,
 			Extensions:  m.Extensions,
 			Setvals:     m.Sequences,
+		}
+		// The archive records the database it was taken from, so a manifest
+		// that describes a different database cannot support any claim about
+		// this dump. Plain SQL dumps record no name: that format cannot support
+		// the check, so it gets a note rather than a verdict.
+		archiveDB := ""
+		if d.toc != nil {
+			archiveDB = d.toc.DBName
+		}
+		switch {
+		case archiveDB == "":
+			rep.Notes = append(rep.Notes, "the dump records no database name, so the pairing between this dump and the manifest could not be checked")
+		case m.Source.Database != "" && archiveDB != m.Source.Database:
+			rep.AddReason("manifest.wrong_database", SevFail,
+				"the manifest describes a different database than the dump",
+				"manifest: "+m.Source.Database+", dump: "+archiveDB+"; a manifest captured on another database cannot prove anything about this dump",
+				"manifest", archiveDB)
+			return
 		}
 		rep.Run.Completeness = CompletenessVerified
 		rep.Manifest = &ManifestInfo{
