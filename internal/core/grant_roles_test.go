@@ -2,6 +2,7 @@ package core
 
 import (
 	"context"
+	"os"
 	"strings"
 	"testing"
 )
@@ -103,5 +104,32 @@ GRANT SELECT ON TABLE public.t TO app_reader;
 	// both are named: the test is about app_reader being there at all.
 	if !strings.Contains(found.Message, "postgres") {
 		t.Fatalf("the owner role dropped out of the count: %q", found.Message)
+	}
+}
+
+// A report for a dump that could not be read still says which file it was and
+// how big it was. Zero bytes reads as an empty file, which is a different fault
+// with a different cause.
+func TestAReportForAnUnreadableDumpKeepsTheFileSize(t *testing.T) {
+	fi, err := os.Stat("../../test/fixtures/not-a-dump.dump")
+	if err != nil {
+		t.Fatalf("stat the fixture: %v", err)
+	}
+	rep, err := RunDrill(context.Background(), Options{
+		DumpPath:   "../../test/fixtures/not-a-dump.dump",
+		TargetKind: "docker",
+		Logf:       func(string, ...any) {},
+	})
+	if err != nil {
+		t.Fatalf("drill: %v", err)
+	}
+	if rep.Run.Result != ResultError {
+		t.Fatalf("result = %q, want error", rep.Run.Result)
+	}
+	if rep.Dump.Path != "../../test/fixtures/not-a-dump.dump" {
+		t.Fatalf("dump.path = %q", rep.Dump.Path)
+	}
+	if rep.Dump.SizeBytes != fi.Size() {
+		t.Fatalf("dump.size_bytes = %d, want %d", rep.Dump.SizeBytes, fi.Size())
 	}
 }

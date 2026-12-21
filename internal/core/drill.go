@@ -129,6 +129,13 @@ func (d *drill) execute(ctx context.Context) {
 		if strings.Contains(err.Error(), "not a pg_dump archive") {
 			code = "dump.unsupported_format"
 		}
+		// The file is still named, and its size is still reported when it can
+		// be stat'ed: a report for a corrupt archive has to say how big the
+		// archive was, and 0 reads as an empty file, which is a different fault.
+		rep.Dump.Path = d.opts.DumpPath
+		if fi, serr := os.Stat(d.opts.DumpPath); serr == nil {
+			rep.Dump.SizeBytes = fi.Size()
+		}
 		rep.AddReason(code, SevError, "the dump file could not be read", err.Error(), "dump.preflight", "")
 		return
 	}
