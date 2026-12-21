@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SpareKeyDB report sk-20261221T213455Z-6cd22f</title>
+<title>SpareKeyDB report sk-20261221T215226Z-5ace0d</title>
 <style>
 :root{
   --bg:#07090d; --panel:#0c1017; --panel2:#0f151f;
@@ -213,7 +213,7 @@ details summary{cursor:pointer;color:var(--tx3);font-size:11.5px;margin-top:6px}
   <div class="bar">
     <span class="brand">sparekeydb</span><span class="ver">0.1.7</span>
     <span class="dot">/</span><span>report</span>
-    <span class="right"><span><span class="k">run</span> <span class="v">sk-20261221T213455Z-6cd22f</span></span><span><span class="k">started</span> <span class="v">2026-12-21T21:34:55Z</span></span></span>
+    <span class="right"><span><span class="k">run</span> <span class="v">sk-20261221T215226Z-5ace0d</span></span><span><span class="k">started</span> <span class="v">2026-12-21T21:52:26Z</span></span></span>
   </div>
 
   <div class="hero unverified">
@@ -222,18 +222,29 @@ details summary{cursor:pointer;color:var(--tx3);font-size:11.5px;margin-top:6px}
       <div class="vmeta">9 checks · 7 pass · 2 skipped</div>
     </div>
     <div>
-      <h1>missing-role.dump restored in 34ms, but completeness is unverified</h1>
-      <p class="vsub">1 table, 3 rows expected, restore 34 ms, verification 376 ms, completeness unverified (no manifest)</p>
+      <h1>missing-role.dump restored in 38ms, but completeness is unverified</h1>
+      <p class="vsub">1 table, 3 rows expected, restore 38 ms, verification 465 ms, completeness unverified (no manifest)</p>
       <p class="vsub">To prove completeness, run <span class="nw">sparekeydb capture</span> on the source before pg_dump, then pass the file with <span class="nw">--manifest</span>.</p>
     </div>
   </div>
 
   <div class="stats">
-    <div class="stat pri"><div class="l">RESTORE</div><div class="n">34<em>ms</em></div><div class="d">pg_restore, on its own</div></div>
-    <div class="stat"><div class="l">VERIFICATION</div><div class="n">376<em>ms</em></div><div class="d">all checks, after the restore</div></div>
-    <div class="stat"><div class="l">TOTAL</div><div class="n">701<em>ms</em></div><div class="d">every phase below, added up</div></div>
+    <div class="stat pri"><div class="l">RESTORE</div><div class="n">38<em>ms</em></div><div class="d">pg_restore, on its own</div></div>
+    <div class="stat"><div class="l">VERIFICATION</div><div class="n">465<em>ms</em></div><div class="d">all checks, after the restore</div></div>
+    <div class="stat"><div class="l">TOTAL</div><div class="n">852<em>ms</em></div><div class="d">every phase below, added up</div></div>
   </div>
 
+  
+  <div class="sh"><h2>Why</h2><span class="ln"></span></div>
+  <div class="why">
+    
+    <div class="reason ">
+      <div class="code">restore.roles_missing &middot; restore &middot; warning</div>
+      <div class="msg">the dump names 1 role the target does not have: app_owner</div>
+      <div class="detail">the target does not have app_owner; ownership was not restored (--no-owner --no-acl), so pg_restore reported nothing about them. Pass --preserve-owner to restore ownership and see the errors; the roles named here are the ones the dump gives objects to or grants privileges to</div>
+    </div>
+    
+  </div>
   
 
   <div class="sh"><h2>The dump</h2><span class="ln"></span></div>
@@ -249,25 +260,25 @@ details summary{cursor:pointer;color:var(--tx3);font-size:11.5px;margin-top:6px}
     
     <div class="k">compared against</div><div class="v">the dump's own contents <span class="dim">(no manifest, so completeness is unverified)</span></div>
     <div class="k">should land</div><div class="v">1 table, 3 rows (from the dump)</div>
-    <div class="k">restored into</div><div class="v">local · PostgreSQL 14.25 · sparekeydb_0316af13</div>
+    <div class="k">restored into</div><div class="v">local · PostgreSQL 14.25 · sparekeydb_e82a0e30</div>
   </div>
 
   <div class="sh"><h2>Time</h2><span class="ln"></span></div>
   <div class="dg timing">
     
-    <div class="k">read the dump</div><div class="v">72 ms<span class="hint">hash, archive header, contents</span></div>
+    <div class="k">read the dump</div><div class="v">95 ms<span class="hint">hash, archive header, contents</span></div>
     
-    <div class="k">start the target</div><div class="v">70 ms<span class="hint">the server at --dsn</span></div>
+    <div class="k">start the target</div><div class="v">91 ms<span class="hint">the server at --dsn</span></div>
     
-    <div class="k">restore</div><div class="v">34 ms<span class="hint">pg_restore, on its own</span></div>
+    <div class="k">restore</div><div class="v">38 ms<span class="hint">pg_restore, on its own</span></div>
     
-    <div class="k">verification</div><div class="v">376 ms<span class="hint">9 checks</span></div>
+    <div class="k">verification</div><div class="v">465 ms<span class="hint">9 checks</span></div>
     
-    <div class="k">remove the target</div><div class="v">61 ms<span class="hint">container or scratch database</span></div>
+    <div class="k">remove the target</div><div class="v">64 ms<span class="hint">container or scratch database</span></div>
     
-    <div class="k">sparekeydb itself</div><div class="v">88 ms<span class="hint">process start, report assembly</span></div>
+    <div class="k">sparekeydb itself</div><div class="v">99 ms<span class="hint">process start, report assembly</span></div>
     
-    <div class="k tot">total</div><div class="v tot">701 ms<span class="hint">wall clock of the whole run</span></div>
+    <div class="k tot">total</div><div class="v tot">852 ms<span class="hint">wall clock of the whole run</span></div>
     
   </div>
 
@@ -284,7 +295,7 @@ details summary{cursor:pointer;color:var(--tx3);font-size:11.5px;margin-top:6px}
           </td>
           <td class="ex exw">SELECT 1</td>
           <td class="ac acw">1</td>
-          <td class="tm tmw">27 ms</td>
+          <td class="tm tmw">32 ms</td>
         </tr>
       
         <tr class="">
@@ -294,7 +305,7 @@ details summary{cursor:pointer;color:var(--tx3);font-size:11.5px;margin-top:6px}
           </td>
           <td class="ex exw">dump 14.25 &lt;= server 14.25</td>
           <td class="ac acw">dump 14.25, server 14.25</td>
-          <td class="tm tmw">27 ms</td>
+          <td class="tm tmw">32 ms</td>
         </tr>
       
         <tr class="">
@@ -304,7 +315,7 @@ details summary{cursor:pointer;color:var(--tx3);font-size:11.5px;margin-top:6px}
           </td>
           <td class="ex exw">1</td>
           <td class="ac acw">1</td>
-          <td class="tm tmw">28 ms</td>
+          <td class="tm tmw">35 ms</td>
         </tr>
       
         <tr class="">
@@ -314,7 +325,7 @@ details summary{cursor:pointer;color:var(--tx3);font-size:11.5px;margin-top:6px}
           </td>
           <td class="ex exw">3</td>
           <td class="ac acw">3</td>
-          <td class="tm tmw">57 ms</td>
+          <td class="tm tmw">68 ms</td>
         </tr>
       
         <tr class="">
@@ -324,7 +335,7 @@ details summary{cursor:pointer;color:var(--tx3);font-size:11.5px;margin-top:6px}
           </td>
           <td class="ex exw">1</td>
           <td class="ac acw">1</td>
-          <td class="tm tmw">29 ms</td>
+          <td class="tm tmw">36 ms</td>
         </tr>
       
         <tr class="">
@@ -334,7 +345,7 @@ details summary{cursor:pointer;color:var(--tx3);font-size:11.5px;margin-top:6px}
           </td>
           <td class="ex exw">-</td>
           <td class="ac acw">-</td>
-          <td class="tm tmw">27 ms</td>
+          <td class="tm tmw">44 ms</td>
         </tr>
       
         <tr class="">
@@ -344,7 +355,7 @@ details summary{cursor:pointer;color:var(--tx3);font-size:11.5px;margin-top:6px}
           </td>
           <td class="ex exw">sha256 of sorted COPY rows</td>
           <td class="ac acw">1 of 1 table matches</td>
-          <td class="tm tmw">28 ms</td>
+          <td class="tm tmw">39 ms</td>
         </tr>
       
         <tr class="">
@@ -381,14 +392,14 @@ details summary{cursor:pointer;color:var(--tx3);font-size:11.5px;margin-top:6px}
   <div class="foot">
     <div class="meta">
       <span>SpareKeyDB <span class="g">0.1.7</span></span>
-      <span>run <span class="v">sk-20261221T213455Z-6cd22f</span></span>
-      <span>started 2026-12-21T21:34:55Z</span>
+      <span>run <span class="v">sk-20261221T215226Z-5ace0d</span></span>
+      <span>started 2026-12-21T21:52:26Z</span>
       <span>restore status <span class="v">clean</span></span>
     </div>
-    <div class="cmd"><span class="p">$ </span>pg_restore -d postgres://postgres@127.0.0.1:5433/sparekeydb_0316af13 --no-owner --no-acl test/fixtures/missing-role.dump</div>
+    <div class="cmd"><span class="p">$ </span>pg_restore -d postgres://postgres@127.0.0.1:5433/sparekeydb_e82a0e30 --no-owner --no-acl test/fixtures/missing-role.dump</div>
     <div class="gen">Generated locally by SpareKeyDB. No data left this machine.</div>
   </div>
 </div>
-<script type="application/json" id="sparekeydb-report">{"schema_version":"1.2","run":{"id":"sk-20261221T213455Z-6cd22f","started_at":"2026-12-21T21:34:55Z","finished_at":"2026-12-21T21:34:56Z","duration_ms":701,"result":"pass_unverified","exit_code":3,"completeness":"unverified","completeness_outcome":"no_manifest","failure_reasons":[]},"environment":{"tool_version":"0.1.7","go_version":"go1.26.11","os":"linux","arch":"amd64","cpus":1,"memory_bytes":2089766912,"pg_client_version":"pg_restore (PostgreSQL) 14.25 (Ubuntu 14.25-0ubuntu0.22.04.2)","pg_restore_path":"/usr/bin/pg_restore"},"dump":{"path":"test/fixtures/missing-role.dump","size_bytes":2705,"sha256":"4aceb3765e29b1775759bc6d4219034de834d6b6606b8666116c45bede360161","format":"custom","compression":"gzip","dumped_from_version":"14.25 (Ubuntu 14.25-0ubuntu0.22.04.2)","dumped_by_version":"14.25 (Ubuntu 14.25-0ubuntu0.22.04.2)","dump_date":"2026-12-20 23:17:07 (dump host local time)","archive_version":"1.14.0","toc":{"entries_total":11,"tables":1,"sequences":1,"extensions":null,"schemas":null,"large_objects":0,"functions":0,"indexes":0},"expected_source":"dump","expected":{"tables":1,"rows_by_table":{"public.app_data":3},"rows_total":3}},"target":{"engine":"local","host":"127.0.0.1","port":5433,"database":"sparekeydb_0316af13","server_version":"14.25 (Ubuntu 14.25-0ubuntu0.22.04.2)","startup_ms":70,"kept":false},"restore":{"started_at":"2026-12-21T21:34:56Z","duration_ms":34,"command":["pg_restore","-d","postgres://postgres@127.0.0.1:5433/sparekeydb_0316af13","--no-owner","--no-acl","test/fixtures/missing-role.dump"],"exit_code":0,"status":"clean","jobs":1,"stderr_bytes":0,"errors_total":0,"errors_ignored":0,"warnings_total":0,"errors":[]},"verification":{"started_at":"2026-12-21T21:34:56Z","duration_ms":376,"summary":{"pass":7,"warn":0,"fail":0,"skip":2,"total":9},"checks":[{"id":"verify.connect","title":"The restored database accepts queries","status":"pass","expected":"SELECT 1","actual":"1","detail":"","items":[],"duration_ms":27},{"id":"verify.version","title":"Dump version is compatible with the restore server","status":"pass","expected":"dump 14.25 \u003c= server 14.25","actual":"dump 14.25, server 14.25","detail":"same major version","items":[],"duration_ms":27},{"id":"verify.tables","title":"Every table the dump had exists after restore","status":"pass","expected":1,"actual":1,"unit":"tables","detail":"1 table from the dump is present","items":[],"duration_ms":28},{"id":"verify.rowcounts","title":"Row counts match the dump","status":"pass","expected":3,"actual":3,"unit":"rows","detail":"1 table matches the dump row for row (3 rows)","items":[],"duration_ms":57},{"id":"verify.sequences","title":"Sequence positions match the dump","status":"pass","expected":1,"actual":1,"unit":"sequences","detail":"1 sequence position matches the dump","items":[],"duration_ms":29},{"id":"verify.extensions","title":"Every extension the dump had is installed","status":"skip","expected":null,"actual":null,"detail":"the dump installs no extensions","items":[],"duration_ms":27},{"id":"verify.checksums","title":"Table data matches the dump","status":"pass","expected":"sha256 of sorted COPY rows","actual":"1 of 1 table matches","detail":"1 table matches the dump byte for byte","items":[],"duration_ms":28},{"id":"verify.constraints","title":"Constraints and indexes are valid after restore","status":"pass","expected":"0 invalid, 0 indexes and 1 constraint present","actual":"0 invalid indexes, 0 unvalidated constraints, 0 missing","detail":"every index and constraint is valid","items":[],"duration_ms":93},{"id":"verify.completeness","title":"The dump held everything the source database had","status":"skip","expected":"a manifest captured on the source before pg_dump","actual":"no manifest","detail":"no manifest was supplied, so the restore was compared with the dump's own contents; that cannot show data the dump never had","items":[],"duration_ms":0}]},"timing":{"preflight_ms":72,"startup_ms":70,"restore_ms":34,"verify_ms":376,"cleanup_ms":61,"overhead_ms":88,"total_ms":701,"note":"each phase is timed on its own and rounded up to the nearest millisecond, so the phases can add up to more than total_ms by up to one millisecond per phase; overhead_ms is the part of the run that belongs to none of them (sparekeydb's own start, assembly of the report)"},"artifacts":{"json":"docs/examples/warn-roles.json","html":"docs/examples/warn-roles.html"},"notes":["no manifest was supplied: the restore was checked against the dump's own contents, which cannot show data the dump never had","ownership and ACLs were not restored (--no-owner --no-acl); pass --preserve-owner to include them","checksums cover 1 sampled table: public.app_data"]}</script>
+<script type="application/json" id="sparekeydb-report">{"schema_version":"1.2","run":{"id":"sk-20261221T215226Z-5ace0d","started_at":"2026-12-21T21:52:26Z","finished_at":"2026-12-21T21:52:26Z","duration_ms":852,"result":"pass_unverified","exit_code":3,"completeness":"unverified","completeness_outcome":"no_manifest","failure_reasons":[{"code":"restore.roles_missing","severity":"warn","message":"the dump names 1 role the target does not have: app_owner","detail":"the target does not have app_owner; ownership was not restored (--no-owner --no-acl), so pg_restore reported nothing about them. Pass --preserve-owner to restore ownership and see the errors; the roles named here are the ones the dump gives objects to or grants privileges to","check":"restore"}]},"environment":{"tool_version":"0.1.7","go_version":"go1.26.11","os":"linux","arch":"amd64","cpus":1,"memory_bytes":2089766912,"pg_client_version":"pg_restore (PostgreSQL) 14.25 (Ubuntu 14.25-0ubuntu0.22.04.2)","pg_restore_path":"/usr/bin/pg_restore"},"dump":{"path":"test/fixtures/missing-role.dump","size_bytes":2705,"sha256":"4aceb3765e29b1775759bc6d4219034de834d6b6606b8666116c45bede360161","format":"custom","compression":"gzip","dumped_from_version":"14.25 (Ubuntu 14.25-0ubuntu0.22.04.2)","dumped_by_version":"14.25 (Ubuntu 14.25-0ubuntu0.22.04.2)","dump_date":"2026-12-20 23:17:07 (dump host local time)","archive_version":"1.14.0","toc":{"entries_total":11,"tables":1,"sequences":1,"extensions":null,"schemas":null,"large_objects":0,"functions":0,"indexes":0},"expected_source":"dump","expected":{"tables":1,"rows_by_table":{"public.app_data":3},"rows_total":3}},"target":{"engine":"local","host":"127.0.0.1","port":5433,"database":"sparekeydb_e82a0e30","server_version":"14.25 (Ubuntu 14.25-0ubuntu0.22.04.2)","startup_ms":91,"kept":false},"restore":{"started_at":"2026-12-21T21:52:26Z","duration_ms":38,"command":["pg_restore","-d","postgres://postgres@127.0.0.1:5433/sparekeydb_e82a0e30","--no-owner","--no-acl","test/fixtures/missing-role.dump"],"exit_code":0,"status":"clean","jobs":1,"stderr_bytes":0,"errors_total":0,"errors_ignored":0,"warnings_total":0,"errors":[]},"verification":{"started_at":"2026-12-21T21:52:26Z","duration_ms":465,"summary":{"pass":7,"warn":0,"fail":0,"skip":2,"total":9},"checks":[{"id":"verify.connect","title":"The restored database accepts queries","status":"pass","expected":"SELECT 1","actual":"1","detail":"","items":[],"duration_ms":32},{"id":"verify.version","title":"Dump version is compatible with the restore server","status":"pass","expected":"dump 14.25 \u003c= server 14.25","actual":"dump 14.25, server 14.25","detail":"same major version","items":[],"duration_ms":32},{"id":"verify.tables","title":"Every table the dump had exists after restore","status":"pass","expected":1,"actual":1,"unit":"tables","detail":"1 table from the dump is present","items":[],"duration_ms":35},{"id":"verify.rowcounts","title":"Row counts match the dump","status":"pass","expected":3,"actual":3,"unit":"rows","detail":"1 table matches the dump row for row (3 rows)","items":[],"duration_ms":68},{"id":"verify.sequences","title":"Sequence positions match the dump","status":"pass","expected":1,"actual":1,"unit":"sequences","detail":"1 sequence position matches the dump","items":[],"duration_ms":36},{"id":"verify.extensions","title":"Every extension the dump had is installed","status":"skip","expected":null,"actual":null,"detail":"the dump installs no extensions","items":[],"duration_ms":44},{"id":"verify.checksums","title":"Table data matches the dump","status":"pass","expected":"sha256 of sorted COPY rows","actual":"1 of 1 table matches","detail":"1 table matches the dump byte for byte","items":[],"duration_ms":39},{"id":"verify.constraints","title":"Constraints and indexes are valid after restore","status":"pass","expected":"0 invalid, 0 indexes and 1 constraint present","actual":"0 invalid indexes, 0 unvalidated constraints, 0 missing","detail":"every index and constraint is valid","items":[],"duration_ms":93},{"id":"verify.completeness","title":"The dump held everything the source database had","status":"skip","expected":"a manifest captured on the source before pg_dump","actual":"no manifest","detail":"no manifest was supplied, so the restore was compared with the dump's own contents; that cannot show data the dump never had","items":[],"duration_ms":0}]},"timing":{"preflight_ms":95,"startup_ms":91,"restore_ms":38,"verify_ms":465,"cleanup_ms":64,"overhead_ms":99,"total_ms":852,"note":"each phase is timed on its own and rounded up to the nearest millisecond, so the phases can add up to more than total_ms by up to one millisecond per phase; overhead_ms is the part of the run that belongs to none of them (sparekeydb's own start, assembly of the report)"},"artifacts":{"json":"docs/examples/warn-roles.json","html":"docs/examples/warn-roles.html"},"notes":["no manifest was supplied: the restore was checked against the dump's own contents, which cannot show data the dump never had","ownership and ACLs were not restored (--no-owner --no-acl); pass --preserve-owner to include them","checksums cover 1 sampled table: public.app_data"]}</script>
 </body>
 </html>
