@@ -37,7 +37,7 @@ type Options struct {
 	Logf           func(format string, a ...any)
 }
 
-const ToolVersion = "0.1.4"
+const ToolVersion = "0.1.5"
 
 type drill struct {
 	preflightMS    int64
