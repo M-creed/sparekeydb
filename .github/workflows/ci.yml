@@ -1,0 +1,38 @@
+name: ci
+
+# Runs on every push to main and on every pull request: vet, build, version,
+# unit tests. It does not run the drill itself - test/smoke.sh needs a live
+# PostgreSQL server and pg_restore, which the release workflow's machine does
+# not provide for free.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: go vet
+        run: go vet ./...
+
+      - name: build
+        run: go build -trimpath -o /tmp/sparekeydb .
+
+      - name: version
+        run: /tmp/sparekeydb version
+
+      - name: go test
+        run: go test ./...
