@@ -369,6 +369,7 @@ func (c *Checker) checkVersion(ctx context.Context) (Check, []Reason) {
 	switch {
 	case dm == 0 || sm == 0:
 		ch.Status = StatusSkip
+		ch.FailedToRun = true
 		ch.Detail = "could not parse one of the versions"
 		return ch, nil
 	case dm > sm:
@@ -396,6 +397,7 @@ func (c *Checker) checkTables(ctx context.Context) (Check, []Reason) {
 	ch.DurationMS = time.Since(t0).Milliseconds()
 	if err != nil {
 		ch.Status = StatusSkip
+		ch.FailedToRun = true
 		ch.Detail = "could not list tables in the restored database: " + err.Error()
 		return ch, nil
 	}
@@ -484,6 +486,7 @@ func (c *Checker) checkRowCountsInner(ctx context.Context) (Check, []Reason) {
 	tables, err := countableTables(ctx, c.Eng)
 	if err != nil {
 		ch.Status = StatusSkip
+		ch.FailedToRun = true
 		ch.Detail = "could not list the restored database's tables: " + err.Error()
 		return ch, nil
 	}
@@ -513,6 +516,7 @@ func (c *Checker) checkRowCountsInner(ctx context.Context) (Check, []Reason) {
 	actual, err := countRows(ctx, c.Eng, want)
 	if err != nil {
 		ch.Status = StatusSkip
+		ch.FailedToRun = true
 		ch.Detail = "could not count rows in the restored database: " + err.Error()
 		return ch, nil
 	}
@@ -932,6 +936,7 @@ func (c *Checker) checkConstraintsInner(ctx context.Context) (Check, []Reason) {
 	out, err := c.Eng.Query(ctx, qConstraints)
 	if err != nil {
 		ch.Status = StatusSkip
+		ch.FailedToRun = true
 		ch.Detail = "could not inspect constraints: " + err.Error()
 		return ch, nil
 	}
