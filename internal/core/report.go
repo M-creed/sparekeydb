@@ -1,5 +1,7 @@
 package core
 
+import "sort"
+
 // Report is the whole drill result. Field order here is the order they appear
 // in the JSON and the order the HTML page presents them in.
 
@@ -96,22 +98,22 @@ type Environment struct {
 }
 
 type DumpSection struct {
-	Path                 string   `json:"path"`
-	SizeBytes            int64    `json:"size_bytes"`
-	SHA256               string   `json:"sha256"`
-	Format               string   `json:"format"`
-	Compression          string   `json:"compression"`
-	DumpedFromVersion    string   `json:"dumped_from_version,omitempty"`
-	DumpedByVersion      string   `json:"dumped_by_version,omitempty"`
-	DumpedFromVersionNum int      `json:"dumped_from_version_num,omitempty"`
-	DumpDate             string   `json:"dump_date,omitempty"`
-	Encoding             string   `json:"encoding,omitempty"`
-	ArchiveVersion       string   `json:"archive_version,omitempty"`
+	Path                 string `json:"path"`
+	SizeBytes            int64  `json:"size_bytes"`
+	SHA256               string `json:"sha256"`
+	Format               string `json:"format"`
+	Compression          string `json:"compression"`
+	DumpedFromVersion    string `json:"dumped_from_version,omitempty"`
+	DumpedByVersion      string `json:"dumped_by_version,omitempty"`
+	DumpedFromVersionNum int    `json:"dumped_from_version_num,omitempty"`
+	DumpDate             string `json:"dump_date,omitempty"`
+	Encoding             string `json:"encoding,omitempty"`
+	ArchiveVersion       string `json:"archive_version,omitempty"`
 	// TOC is nil when the archive listing was never read. A zero would be a
 	// measurement the run never took.
-	TOC *TOC `json:"toc"`
-	ExpectedSource       string   `json:"expected_source"`
-	Expected             Expected `json:"expected"`
+	TOC            *TOC     `json:"toc"`
+	ExpectedSource string   `json:"expected_source"`
+	Expected       Expected `json:"expected"`
 }
 
 type TOC struct {
@@ -290,6 +292,12 @@ func (r *Report) HasSeverity(sev string) bool {
 // proven, the backup's completeness is not. That state gets its own result and
 // its own exit code so a pipeline can decide what to do with it.
 func (r *Report) Finalize() {
+	// Reported in the order the schema documents, which is detection order. The
+	// sort is stable, so two reasons with the same rank keep the order they were
+	// added in.
+	sort.SliceStable(r.Run.FailureReasons, func(i, j int) bool {
+		return reasonRank(r.Run.FailureReasons[i].Code) < reasonRank(r.Run.FailureReasons[j].Code)
+	})
 	switch {
 	case r.HasSeverity(SevError):
 		r.Run.Result = ResultError
@@ -338,4 +346,58 @@ func (r *Report) skippedCoreChecks() []string {
 		}
 	}
 	return out
+}
+
+// reasonOrder is the order failure_reasons are reported in: the order the
+// schema doc lists them, which is the order the tool detects them. A report
+// that carries two reasons must read the same way twice.
+var reasonOrder = []string{
+	"environment.docker_unavailable",
+	"environment.image_pull_failed",
+	"target.start",
+	"environment.target_timeout",
+	"environment.tool_missing",
+	"manifest.wrong_database",
+	"manifest.invalid",
+	"verify.check_skipped",
+	"verify.rowcounts_uncounted",
+	"verify.digest_skipped",
+	"verify.checksum_unverified",
+	"dump.unreadable",
+	"dump.unsupported_format",
+	"dump.truncated",
+	"dump.corrupt",
+	"version.dump_newer_than_server",
+	"version.pg_restore_too_old",
+	"version.major_mismatch",
+	"manifest.missing",
+	"manifest.after_dump",
+	"manifest.stale",
+	"restore.interrupted",
+	"restore.timeout",
+	"verify.interrupted",
+	"target.create_database",
+	"restore.exit_nonzero",
+	"restore.errors",
+	"restore.missing_role",
+	"restore.roles_missing",
+	"verify.connect_failed",
+	"verify.table_missing",
+	"verify.table_count_mismatch",
+	"verify.table_extra",
+	"verify.rowcount_mismatch",
+	"verify.sequence_mismatch",
+	"verify.extension_missing",
+	"verify.checksum_mismatch",
+	"verify.constraints_invalid",
+	"internal.error",
+}
+
+func reasonRank(code string) int {
+	for i, c := range reasonOrder {
+		if c == code {
+			return i
+		}
+	}
+	return len(reasonOrder)
 }
