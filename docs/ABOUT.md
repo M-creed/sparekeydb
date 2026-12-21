@@ -33,7 +33,7 @@ Before the backup runs, write down what the database holds: every table, how man
 
 After the backup, restore the dump into a scratch database and compare it against the note.
 
-If the restore works and the manifest matches, the dump is both restorable and complete. If the restore works but there is no manifest, the dump is restorable and nothing more, and SpareKeyDB says so: `PASS (UNVERIFIED)`, never `PASS`.
+If the restore works and the manifest matches, the dump is both restorable and complete. If the restore works but there is no manifest, the dump is restorable and nothing more, and SpareKeyDB says so: `PASS, UNVERIFIED`, never `PASS`.
 
 ## 🔧 How it works, step by step
 
@@ -123,7 +123,7 @@ Both contain: the verdict and exit code, the failure reasons with their codes, t
 
 <p align="center"><img src="images/report-warn-roles.png" width="720" alt="A real SpareKeyDB report for a dump whose roles are missing on the target"></p>
 
-*A real run: `missing-role.dump` restored in 20 ms, reported as `PASS (UNVERIFIED)` with a warning that the dump expects a role the target does not have.*
+*A real run: `missing-role.dump` restored in 20 ms, reported as `PASS, UNVERIFIED` with a warning that the dump expects a role the target does not have.*
 
 ## 🚧 Limitations
 

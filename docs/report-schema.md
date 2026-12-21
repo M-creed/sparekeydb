@@ -424,7 +424,7 @@ and the machine report are the same document.
 
 Layout, top to bottom:
 
-1. **Verdict banner.** Green `PASS`, grey `PASS, UNVERIFIED`, red `FAIL`, amber
+1. **Verdict banner.** Green `PASS`, blue `PASS, UNVERIFIED`, red `FAIL`, amber
    `COULD NOT RUN`, with the one-line headline: dump file name, restore time,
    and whether completeness was verified. On `PASS, UNVERIFIED` the banner adds
    one line saying how to prove completeness. A reader who stops here has the
