@@ -3,63 +3,65 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SpareKeyDB report sk-20261221T022108Z-7e54ed</title>
+<title>SpareKeyDB report sk-20261221T031428Z-f904b8</title>
 <style>
 :root{
-  --ink:#16181d; --muted:#5f6672; --line:#e2e5ea; --bg:#ffffff; --panel:#f7f8fa;
-  --pass:#1a7f45; --pass-bg:#e6f4ec; --fail:#b42318; --fail-bg:#fdecea;
-  --warn:#8a5300; --warn-bg:#fdf3e0; --skip:#5f6672; --skip-bg:#eef0f3;
+  --bg:#0d1117; --surface:#161b22; --surface2:#1c2330; --line:#2a3242;
+  --ink:#e6edf3; --muted:#8b98a9;
+  --pass:#3fb950; --pass-bg:#0f2c1a; --fail:#f85149; --fail-bg:#33151a;
+  --warn:#d29922; --warn-bg:#33270e; --accent:#58a6ff; --unverified-bg:#12283d;
+  --skip:#8b98a9; --skip-bg:#1c2330;
 }
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
-.wrap{max-width:1040px;margin:0 auto;padding:28px 20px 64px}
+.wrap{max-width:880px;margin:0 auto;padding:24px 16px 40px}
 code,.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px}
-h1{font-size:19px;margin:0 0 2px;letter-spacing:-.01em}
-h2{font-size:14px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:34px 0 10px}
-.banner{border-radius:10px;padding:18px 20px;margin-bottom:6px;border:1px solid var(--line)}
-.banner .verdict{font-size:13px;font-weight:700;letter-spacing:.08em;display:inline-block;padding:3px 10px;border-radius:999px;margin-bottom:10px}
-.banner .headline{font-size:19px;font-weight:600;margin:0 0 4px;line-height:1.35}
-.banner .sub{color:var(--muted);font-size:13.5px}
-.banner.pass{background:var(--pass-bg);border-color:#bfe3cd}
-.banner.pass .verdict{background:var(--pass);color:#fff}
-.banner.fail{background:var(--fail-bg);border-color:#f6c9c3}
-.banner.fail .verdict{background:var(--fail);color:#fff}
-.banner.error{background:var(--warn-bg);border-color:#f0dcb4}
-.banner.unverified{background:#f4f6f9;border-color:#d5dae2}
-.banner.unverified .verdict{background:#3b4453;color:#fff}
-.banner.error .verdict{background:var(--warn);color:#fff}
-.reasons{margin:14px 0 0}
-.reason{border:1px solid var(--line);border-left:3px solid var(--fail);border-radius:6px;padding:10px 12px;margin-bottom:8px;background:#fff}
+h2{font-size:15px;text-transform:uppercase;letter-spacing:1.2px;color:var(--muted);margin:28px 0 12px}
+.banner{border-radius:14px;padding:28px 28px 22px;margin-bottom:18px;border:1px solid var(--line)}
+.banner .verdict{font-size:44px;font-weight:800;letter-spacing:.5px;line-height:1.1}
+.banner .headline{font-size:17px;font-weight:600;margin:10px 0 4px;line-height:1.4}
+.banner .sub{color:var(--muted);font-size:14px}
+.banner.pass{background:var(--pass-bg);border-color:var(--pass)}
+.banner.pass .verdict{color:var(--pass)}
+.banner.fail{background:var(--fail-bg);border-color:var(--fail)}
+.banner.fail .verdict{color:var(--fail)}
+.banner.error{background:var(--warn-bg);border-color:var(--warn)}
+.banner.error .verdict{color:var(--warn)}
+.banner.unverified{background:var(--unverified-bg);border-color:var(--accent)}
+.banner.unverified .verdict{color:var(--accent)}
+.reasons{margin:0}
+.reason{border:1px solid var(--line);border-left:3px solid var(--fail);border-radius:10px;padding:12px 14px;margin-bottom:10px;background:var(--surface)}
 .reason.error{border-left-color:var(--warn)}
+.reason.warn{border-left-color:var(--warn)}
 .reason .code{font-family:ui-monospace,monospace;font-size:12px;color:var(--muted)}
 .reason .msg{font-weight:600;margin:2px 0}
 .reason .detail{font-size:13px;color:var(--muted);white-space:pre-wrap}
-.reason.warn{border-left-color:#c8a94a;background:#fffdf5}
 .timing{display:flex;gap:14px;flex-wrap:wrap}
-.tcard{flex:1 1 200px;border:1px solid var(--line);border-radius:8px;padding:14px 16px;background:var(--panel)}
-.tcard .n{font-size:26px;font-weight:650;letter-spacing:-.02em}
-.tcard .l{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
-.tcard.primary{background:#fff;border-color:#cfd5de;box-shadow:inset 0 3px 0 var(--ink)}
-table{width:100%;border-collapse:collapse;font-size:13.5px}
-th{text-align:left;font-weight:600;color:var(--muted);font-size:11.5px;text-transform:uppercase;letter-spacing:.06em;padding:8px 10px;border-bottom:1px solid var(--line)}
-td{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+.tcard{flex:1 1 180px;border:1px solid var(--line);border-radius:12px;padding:16px;background:var(--surface2);text-align:center}
+.tcard .n{font-size:30px;font-weight:700;letter-spacing:-.02em}
+.tcard .l{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:1px}
+.tcard.primary{border-color:var(--accent)}
+.tcard.primary .n{font-size:40px;color:var(--accent)}
+table{width:100%;border-collapse:collapse;font-size:14px;background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+th{text-align:left;font-weight:600;color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.06em;padding:10px 12px;border-bottom:1px solid var(--line)}
+td{padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
 tr:last-child td{border-bottom:none}
-.grid{display:grid;grid-template-columns:190px 1fr;gap:0;border:1px solid var(--line);border-radius:8px;overflow:hidden}
-.grid .k{padding:9px 12px;background:var(--panel);color:var(--muted);font-size:12.5px;border-bottom:1px solid var(--line)}
-.grid .v{padding:9px 12px;border-bottom:1px solid var(--line);word-break:break-word}
+.grid{display:grid;grid-template-columns:190px 1fr;gap:0;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--surface)}
+.grid .k{padding:10px 14px;background:var(--surface2);color:var(--muted);font-size:13px;border-bottom:1px solid var(--line)}
+.grid .v{padding:10px 14px;border-bottom:1px solid var(--line);word-break:break-word}
 .grid .k:last-of-type,.grid .v:last-of-type{border-bottom:none}
-.chip{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.05em;padding:2px 8px;border-radius:999px;text-transform:uppercase}
+.chip{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.05em;padding:2px 9px;border-radius:999px;text-transform:uppercase}
 .st-pass{background:var(--pass-bg);color:var(--pass)}
 .st-fail{background:var(--fail-bg);color:var(--fail)}
 .st-warn{background:var(--warn-bg);color:var(--warn)}
 .st-skip{background:var(--skip-bg);color:var(--skip)}
 details summary{cursor:pointer;color:var(--muted);font-size:12.5px;margin-top:6px}
-.inner{margin-top:8px;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.inner{margin-top:8px;border:1px solid var(--line);border-radius:8px;overflow:hidden}
 .muted{color:var(--muted)}
-.foot{margin-top:40px;padding-top:14px;border-top:1px solid var(--line);font-size:12.5px;color:var(--muted)}
-.foot .cmd{font-family:ui-monospace,monospace;font-size:12px;background:var(--panel);padding:8px 10px;border-radius:6px;margin-top:8px;white-space:pre-wrap;word-break:break-all}
+.foot{margin-top:36px;padding-top:14px;border-top:1px solid var(--line);font-size:12.5px;color:var(--muted)}
+.foot .cmd{font-family:ui-monospace,monospace;font-size:12px;background:var(--surface2);padding:8px 10px;border-radius:8px;margin-top:8px;white-space:pre-wrap;word-break:break-all}
 .err-ignored{opacity:.55}
-.notes{margin:8px 0 0;padding-left:18px;font-size:13px;color:var(--muted)}
+.notes{margin:0;padding-left:18px;font-size:13.5px;color:var(--muted)}
 @media print{.banner{-webkit-print-color-adjust:exact;print-color-adjust:exact}details{display:block}}
 </style>
 </head>
@@ -68,8 +70,8 @@ details summary{cursor:pointer;color:var(--muted);font-size:12.5px;margin-top:6p
 
   <div class="banner pass">
     <div class="verdict">PASS</div>
-    <p class="headline">prod-2026-12-21.dump restored in 9.9 s and matched the manifest</p>
-    <div class="sub">6 tables, 975365 rows expected, restore 9.9 s, verification 6.4 s, completeness verified against the manifest</div>
+    <p class="headline">prod-2026-12-21.dump restored in 15.5 s and matched the manifest</p>
+    <div class="sub">6 tables, 975365 rows expected, restore 15.5 s, verification 5.8 s, completeness verified against the manifest</div>
     
   </div>
 
@@ -77,14 +79,14 @@ details summary{cursor:pointer;color:var(--muted);font-size:12.5px;margin-top:6p
 
   <h2>Timing</h2>
   <div class="timing">
-    <div class="tcard primary"><div class="n">9.9 s</div><div class="l">restore</div><div class="muted" style="font-size:12px">pg_restore, on its own</div></div>
-    <div class="tcard"><div class="n">6.4 s</div><div class="l">verification</div><div class="muted" style="font-size:12px">all checks, after the restore</div></div>
-    <div class="tcard"><div class="n">36.7 s</div><div class="l">total</div><div class="muted" style="font-size:12px">target startup 5.3 s</div></div>
+    <div class="tcard primary"><div class="n">15.5 s</div><div class="l">restore</div><div class="muted" style="font-size:12px">pg_restore, on its own</div></div>
+    <div class="tcard"><div class="n">5.8 s</div><div class="l">verification</div><div class="muted" style="font-size:12px">all checks, after the restore</div></div>
+    <div class="tcard"><div class="n">39.5 s</div><div class="l">total</div><div class="muted" style="font-size:12px">target startup 7.9 s</div></div>
   </div>
 
   <h2>The dump</h2>
   <div class="grid">
-    <div class="k">file</div><div class="v mono">prod-2026-12-21.dump</div>
+    <div class="k">file</div><div class="v mono">.\prod-2026-12-21.dump</div>
     <div class="k">size</div><div class="v">17.5 MB</div>
     <div class="k">sha256</div><div class="v mono" title="ef47789812476a39fd2d5013f45663c259595d0732f06af10a30bd83b92be1ad">ef47789812476a39...</div>
     <div class="k">format</div><div class="v">custom, unknown</div>
@@ -93,7 +95,7 @@ details summary{cursor:pointer;color:var(--muted);font-size:12.5px;margin-top:6p
     <div class="k">taken</div><div class="v">2026-12-21 03:48:25 UTC</div>
     <div class="k">contains</div><div class="v">6 tables &middot; 5 sequences &middot; 2 indexes &middot; 0 functions &middot; extensions pgcrypto</div>
     
-    <div class="k">compared against</div><div class="v">manifest <span class="mono">prod-2026-12-21.manifest.json</span>, captured 2026-12-21T01:48:24Z on sk_src2, with data digests</div>
+    <div class="k">compared against</div><div class="v">manifest <span class="mono">.\prod-2026-12-21.manifest.json</span>, captured 2026-12-21T01:48:24Z on sk_src2, with data digests</div>
     <div class="k">should land</div><div class="v">6 tables, 975365 rows (from the manifest)</div>
     <div class="k">restored into</div><div class="v">docker · postgres:16 · PostgreSQL 16.16 · sparekeydb</div>
   </div>
@@ -110,7 +112,7 @@ details summary{cursor:pointer;color:var(--muted);font-size:12.5px;margin-top:6p
         </td>
         <td class="mono">SELECT 1</td>
         <td class="mono">1</td>
-        <td class="mono">319 ms</td>
+        <td class="mono">193 ms</td>
       </tr>
     
       <tr>
@@ -120,7 +122,7 @@ details summary{cursor:pointer;color:var(--muted);font-size:12.5px;margin-top:6p
         </td>
         <td class="mono">dump 14.25 &lt;= server 16.16</td>
         <td class="mono">dump 14.25, server 16.16</td>
-        <td class="mono">330 ms</td>
+        <td class="mono">182 ms</td>
       </tr>
     
       <tr>
@@ -130,7 +132,7 @@ details summary{cursor:pointer;color:var(--muted);font-size:12.5px;margin-top:6p
         </td>
         <td class="mono">6</td>
         <td class="mono">6</td>
-        <td class="mono">254 ms</td>
+        <td class="mono">210 ms</td>
       </tr>
     
       <tr>
@@ -140,7 +142,7 @@ details summary{cursor:pointer;color:var(--muted);font-size:12.5px;margin-top:6p
         </td>
         <td class="mono">975365</td>
         <td class="mono">975365</td>
-        <td class="mono">330 ms</td>
+        <td class="mono">554 ms</td>
       </tr>
     
       <tr>
@@ -150,7 +152,7 @@ details summary{cursor:pointer;color:var(--muted);font-size:12.5px;margin-top:6p
         </td>
         <td class="mono">5</td>
         <td class="mono">5</td>
-        <td class="mono">205 ms</td>
+        <td class="mono">213 ms</td>
       </tr>
     
       <tr>
@@ -160,7 +162,7 @@ details summary{cursor:pointer;color:var(--muted);font-size:12.5px;margin-top:6p
         </td>
         <td class="mono">pgcrypto, plpgsql</td>
         <td class="mono">pgcrypto, plpgsql</td>
-        <td class="mono">218 ms</td>
+        <td class="mono">219 ms</td>
       </tr>
     
       <tr>
@@ -170,7 +172,7 @@ details summary{cursor:pointer;color:var(--muted);font-size:12.5px;margin-top:6p
         </td>
         <td class="mono">sha256 of sorted COPY rows</td>
         <td class="mono">6 of 6 tables match</td>
-        <td class="mono">3.9 s</td>
+        <td class="mono">3.3 s</td>
       </tr>
     
       <tr>
@@ -180,7 +182,7 @@ details summary{cursor:pointer;color:var(--muted);font-size:12.5px;margin-top:6p
         </td>
         <td class="mono">0 invalid, 2 indexes and 9 constraints present</td>
         <td class="mono">0 invalid indexes, 0 unvalidated constraints, 0 missing</td>
-        <td class="mono">621 ms</td>
+        <td class="mono">554 ms</td>
       </tr>
     
       <tr>
@@ -204,11 +206,11 @@ details summary{cursor:pointer;color:var(--muted);font-size:12.5px;margin-top:6p
   
 
   <div class="foot">
-    <div>SpareKeyDB 0.1.0 &middot; run <span class="mono">sk-20261221T022108Z-7e54ed</span> &middot; started 2026-12-21T02:21:08Z &middot; restore status <span class="mono">clean</span></div>
-    <div class="cmd">docker exec sparekeydb-sk-20261221T022108Z-7e54ed pg_restore -U postgres -d sparekeydb --no-owner --no-acl /dump/prod-2026-12-21.dump</div>
+    <div>SpareKeyDB 0.1.1 &middot; run <span class="mono">sk-20261221T031428Z-f904b8</span> &middot; started 2026-12-21T03:14:28Z &middot; restore status <span class="mono">clean</span></div>
+    <div class="cmd">docker exec sparekeydb-sk-20261221T031428Z-f904b8 pg_restore -U postgres -d sparekeydb --no-owner --no-acl /dump/prod-2026-12-21.dump</div>
     <div style="margin-top:10px">Generated locally by SpareKeyDB. No data left this machine.</div>
   </div>
 </div>
-<script type="application/json" id="sparekeydb-report">{"schema_version":"1.1","run":{"id":"sk-20261221T022108Z-7e54ed","started_at":"2026-12-21T02:21:08Z","finished_at":"2026-12-21T02:21:45Z","duration_ms":36713,"result":"pass","exit_code":0,"completeness":"verified","failure_reasons":[]},"environment":{"tool_version":"0.1.0","go_version":"go1.26.11","os":"windows","arch":"amd64","cpus":4,"memory_bytes":0,"docker_version":"29.10.2"},"manifest":{"path":"prod-2026-12-21.manifest.json","captured_at":"2026-12-21T01:48:24Z","source_version":"14.25 (Ubuntu 14.25-0ubuntu0.22.04.2)","database":"sk_src2","tables":6,"rows_total":975365,"has_digests":true},"dump":{"path":"prod-2026-12-21.dump","size_bytes":18318032,"sha256":"ef47789812476a39fd2d5013f45663c259595d0732f06af10a30bd83b92be1ad","format":"custom","compression":"unknown","dumped_from_version":"14.25 (Ubuntu 14.25-0ubuntu0.22.04.2)","dumped_by_version":"14.25 (Ubuntu 14.25-0ubuntu0.22.04.2)","dump_date":"2026-12-21 03:48:25 UTC","archive_version":"1.14.0","toc":{"entries_total":50,"tables":6,"sequences":5,"extensions":["pgcrypto"],"schemas":["reporting"],"large_objects":0,"functions":0,"indexes":2},"expected_source":"manifest","expected":{"tables":6,"rows_by_table":{"public.audit":40000,"public.events":500000,"public.order_items":300000,"public.orders":120000,"public.users":15000,"reporting.daily_totals":365},"rows_total":975365}},"target":{"engine":"docker","image":"postgres:16","image_id":"sha256:ecbbbb0453093dc78b6b392958709fe7a7c631c1e860f0123ef4938c2c5246ea","container_name":"sparekeydb-sk-20261221T022108Z-7e54ed","container_id":"0dc7dd1c6508c65f1a6bcef4fa568e6e77766221afa53bfc65214e21d01d870c","host":"127.0.0.1","database":"sparekeydb","server_version":"16.16 (Debian 16.16-1.pgdg13+1)","startup_ms":5340,"kept":false},"restore":{"started_at":"2026-12-21T02:21:26Z","duration_ms":9870,"command":["docker","exec","sparekeydb-sk-20261221T022108Z-7e54ed","pg_restore","-U","postgres","-d","sparekeydb","--no-owner","--no-acl","/dump/prod-2026-12-21.dump"],"exit_code":0,"status":"clean","jobs":1,"stderr_bytes":0,"errors_total":0,"errors_ignored":0,"warnings_total":0,"errors":[]},"verification":{"started_at":"2026-12-21T02:21:36Z","duration_ms":6383,"summary":{"pass":7,"warn":2,"fail":0,"skip":0,"total":9},"checks":[{"id":"verify.connect","title":"The restored database accepts queries","status":"pass","expected":"SELECT 1","actual":"1","detail":"","items":[],"duration_ms":319},{"id":"verify.version","title":"Dump version is compatible with the restore server","status":"warn","expected":"dump 14.25 \u003c= server 16.16","actual":"dump 14.25, server 16.16","detail":"dump from PostgreSQL 14 restored into 16; allowed, but type formatting and planner behaviour can differ","items":[],"duration_ms":330},{"id":"verify.tables","title":"Every table the source had exists after restore","status":"pass","expected":6,"actual":6,"unit":"tables","detail":"all 6 tables from the source are present","items":[],"duration_ms":254},{"id":"verify.rowcounts","title":"Row counts match the source","status":"pass","expected":975365,"actual":975365,"unit":"rows","detail":"all 6 tables match the source row for row (975365 rows)","items":[],"duration_ms":330},{"id":"verify.sequences","title":"Sequence positions match the source","status":"pass","expected":5,"actual":5,"unit":"sequences","detail":"all 5 sequence positions match the source","items":[],"duration_ms":205},{"id":"verify.extensions","title":"Every extension the source had is installed","status":"pass","expected":["pgcrypto","plpgsql"],"actual":["pgcrypto","plpgsql"],"detail":"2 extensions from the source are installed","items":[],"duration_ms":218},{"id":"verify.checksums","title":"Table data matches the source","status":"pass","expected":"sha256 of sorted COPY rows","actual":"6 of 6 tables match","detail":"6 tables match the source byte for byte","items":[],"duration_ms":3890},{"id":"verify.constraints","title":"Constraints and indexes are valid after restore","status":"pass","expected":"0 invalid, 2 indexes and 9 constraints present","actual":"0 invalid indexes, 0 unvalidated constraints, 0 missing","detail":"every index and constraint is valid","items":[],"duration_ms":621},{"id":"verify.completeness","title":"The dump held everything the source database had","status":"warn","expected":"manifest captured 2026-12-21T01:48:24Z","actual":"6 tables, 975365 rows, 5 sequences","detail":"the manifest was captured 2 hours before the dump; rows changed in between will show as mismatches","items":[],"duration_ms":0}]},"timing":{"restore_ms":9870,"verify_ms":6383,"total_ms":36713,"note":"restore_ms covers the restore process alone; verify_ms covers every check after it"},"artifacts":{"json":"sparekeydb-sk-20261221T022108Z-7e54ed.json","html":"sparekeydb-sk-20261221T022108Z-7e54ed.html"},"notes":["completeness was checked against a manifest captured at 2026-12-21T01:48:24Z","ownership and ACLs were not restored (--no-owner --no-acl); pass --preserve-owner to include them","checksums compare 6 tables against the manifest's digests"]}</script>
+<script type="application/json" id="sparekeydb-report">{"schema_version":"1.1","run":{"id":"sk-20261221T031428Z-f904b8","started_at":"2026-12-21T03:14:28Z","finished_at":"2026-12-21T03:15:07Z","duration_ms":39463,"result":"pass","exit_code":0,"completeness":"verified","failure_reasons":[]},"environment":{"tool_version":"0.1.1","go_version":"go1.26.11","os":"windows","arch":"amd64","cpus":4,"memory_bytes":0,"docker_version":"29.10.2"},"manifest":{"path":".\\prod-2026-12-21.manifest.json","captured_at":"2026-12-21T01:48:24Z","source_version":"14.25 (Ubuntu 14.25-0ubuntu0.22.04.2)","database":"sk_src2","tables":6,"rows_total":975365,"has_digests":true},"dump":{"path":".\\prod-2026-12-21.dump","size_bytes":18318032,"sha256":"ef47789812476a39fd2d5013f45663c259595d0732f06af10a30bd83b92be1ad","format":"custom","compression":"unknown","dumped_from_version":"14.25 (Ubuntu 14.25-0ubuntu0.22.04.2)","dumped_by_version":"14.25 (Ubuntu 14.25-0ubuntu0.22.04.2)","dump_date":"2026-12-21 03:48:25 UTC","archive_version":"1.14.0","toc":{"entries_total":50,"tables":6,"sequences":5,"extensions":["pgcrypto"],"schemas":["reporting"],"large_objects":0,"functions":0,"indexes":2},"expected_source":"manifest","expected":{"tables":6,"rows_by_table":{"public.audit":40000,"public.events":500000,"public.order_items":300000,"public.orders":120000,"public.users":15000,"reporting.daily_totals":365},"rows_total":975365}},"target":{"engine":"docker","image":"postgres:16","image_id":"sha256:ecbbbb0453093dc78b6b392958709fe7a7c631c1e860f0123ef4938c2c5246ea","container_name":"sparekeydb-sk-20261221T031428Z-f904b8","container_id":"8181f007add805d9e13a40d0a9a1471817b64e6a62601ee9c461f7a330313a65","host":"127.0.0.1","database":"sparekeydb","server_version":"16.16 (Debian 16.16-1.pgdg13+1)","startup_ms":7870,"kept":false},"restore":{"started_at":"2026-12-21T03:14:44Z","duration_ms":15521,"command":["docker","exec","sparekeydb-sk-20261221T031428Z-f904b8","pg_restore","-U","postgres","-d","sparekeydb","--no-owner","--no-acl","/dump/prod-2026-12-21.dump"],"exit_code":0,"status":"clean","jobs":1,"stderr_bytes":0,"errors_total":0,"errors_ignored":0,"warnings_total":0,"errors":[]},"verification":{"started_at":"2026-12-21T03:14:59Z","duration_ms":5845,"summary":{"pass":7,"warn":2,"fail":0,"skip":0,"total":9},"checks":[{"id":"verify.connect","title":"The restored database accepts queries","status":"pass","expected":"SELECT 1","actual":"1","detail":"","items":[],"duration_ms":193},{"id":"verify.version","title":"Dump version is compatible with the restore server","status":"warn","expected":"dump 14.25 \u003c= server 16.16","actual":"dump 14.25, server 16.16","detail":"dump from PostgreSQL 14 restored into 16; allowed, but type formatting and planner behaviour can differ","items":[],"duration_ms":182},{"id":"verify.tables","title":"Every table the source had exists after restore","status":"pass","expected":6,"actual":6,"unit":"tables","detail":"all 6 tables from the source are present","items":[],"duration_ms":210},{"id":"verify.rowcounts","title":"Row counts match the source","status":"pass","expected":975365,"actual":975365,"unit":"rows","detail":"all 6 tables match the source row for row (975365 rows)","items":[],"duration_ms":554},{"id":"verify.sequences","title":"Sequence positions match the source","status":"pass","expected":5,"actual":5,"unit":"sequences","detail":"all 5 sequence positions match the source","items":[],"duration_ms":213},{"id":"verify.extensions","title":"Every extension the source had is installed","status":"pass","expected":["pgcrypto","plpgsql"],"actual":["pgcrypto","plpgsql"],"detail":"2 extensions from the source are installed","items":[],"duration_ms":219},{"id":"verify.checksums","title":"Table data matches the source","status":"pass","expected":"sha256 of sorted COPY rows","actual":"6 of 6 tables match","detail":"6 tables match the source byte for byte","items":[],"duration_ms":3299},{"id":"verify.constraints","title":"Constraints and indexes are valid after restore","status":"pass","expected":"0 invalid, 2 indexes and 9 constraints present","actual":"0 invalid indexes, 0 unvalidated constraints, 0 missing","detail":"every index and constraint is valid","items":[],"duration_ms":554},{"id":"verify.completeness","title":"The dump held everything the source database had","status":"warn","expected":"manifest captured 2026-12-21T01:48:24Z","actual":"6 tables, 975365 rows, 5 sequences","detail":"the manifest was captured 2 hours before the dump; rows changed in between will show as mismatches","items":[],"duration_ms":0}]},"timing":{"restore_ms":15521,"verify_ms":5845,"total_ms":39463,"note":"restore_ms covers the restore process alone; verify_ms covers every check after it"},"artifacts":{"json":".\\report.json","html":".\\report.html"},"notes":["completeness was checked against a manifest captured at 2026-12-21T01:48:24Z","ownership and ACLs were not restored (--no-owner --no-acl); pass --preserve-owner to include them","checksums compare 6 tables against the manifest's digests"]}</script>
 </body>
 </html>
