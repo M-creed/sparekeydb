@@ -411,6 +411,17 @@ func (c *Checker) checkVersion(ctx context.Context) (Check, []Reason) {
 // dumpUnreliable reports the check as one that could not run when the dump was
 // not read reliably. Partial counts are never published as if they were the
 // dump's contents.
+// dumpUnreliableIfFromDump applies the guard only when this check's
+// expectations came from the dump's own text. A manifest-sourced expectation is
+// not affected by a partial parse, and reporting it as unrun would be its own
+// false claim.
+func (c *Checker) dumpUnreliableIfFromDump(ch Check) (Check, bool) {
+	if c.Exp == nil || c.Exp.Source != "dump" {
+		return ch, false
+	}
+	return c.dumpUnreliable(ch)
+}
+
 func (c *Checker) dumpUnreliable(ch Check) (Check, bool) {
 	if c.DumpUnreliable == "" {
 		return ch, false
@@ -719,6 +730,9 @@ func uncountedReason(tables []string, ref string, comparedWithDump, fromManifest
 
 func (c *Checker) checkSequences(ctx context.Context) (Check, []Reason) {
 	ch := newCheck("verify.sequences", "Sequence positions match "+c.ref())
+	if ch, done := c.dumpUnreliableIfFromDump(ch); done {
+		return ch, nil
+	}
 	t0 := time.Now()
 	out, err := c.Eng.Query(ctx, qSequences)
 	ch.DurationMS = time.Since(t0).Milliseconds()
@@ -862,6 +876,9 @@ func (c *Checker) checkSequences(ctx context.Context) (Check, []Reason) {
 
 func (c *Checker) checkExtensions(ctx context.Context) (Check, []Reason) {
 	ch := newCheck("verify.extensions", "Every extension "+c.ref()+" had is installed")
+	if ch, done := c.dumpUnreliableIfFromDump(ch); done {
+		return ch, nil
+	}
 	t0 := time.Now()
 	out, err := c.Eng.Query(ctx, qExtensions)
 	ch.DurationMS = time.Since(t0).Milliseconds()
@@ -915,6 +932,14 @@ func (c *Checker) checkChecksumsInner(ctx context.Context) (Check, []Reason) {
 		title = "Table data matches the source"
 	}
 	ch := newCheck("verify.checksums", title)
+	// The checksum plan comes from the manifest's digests when there are any,
+	// and from the dump's own sample otherwise. Only the second is affected by a
+	// partial parse of the dump.
+	if c.DumpUnreliable != "" && len(c.ChecksumWant) == 0 {
+		if ch, done := c.dumpUnreliable(ch); done {
+			return ch, nil
+		}
+	}
 
 	if c.SkipChecksums || len(c.ChecksumTables) == 0 {
 		ch.Status = StatusSkip
@@ -1110,20 +1135,26 @@ func (c *Checker) checkConstraintsInner(ctx context.Context) (Check, []Reason) {
 		return ch, nil
 	}
 	ch.Status = StatusFail
+	// One reason code covers three different faults, so the message has to come
+	// from the branch that fired: an invalid index is not a missing object.
+	message := ""
 	switch {
 	case len(missing) > 0:
 		ch.Detail = fmt.Sprintf("%d %s in the dump did not land: %s",
 			len(missing), plural(len(missing), "index or constraint", "indexes or constraints"), strings.Join(missing, ", "))
+		message = "the restored database is missing indexes or constraints the dump contains"
 	case badIdx > 0:
 		ch.Detail = fmt.Sprintf("%d %s marked invalid", badIdx, plural(int(badIdx), "index is", "indexes are"))
+		message = "indexes in the restored database are marked invalid"
 	default:
 		ch.Detail = fmt.Sprintf("%d %s not validated", badCon, plural(int(badCon), "constraint is", "constraints are"))
+		message = "constraints in the restored database are not validated"
 	}
 	if !presenceChecked {
 		ch.Detail += "; " + presenceNote
 	}
 	return ch, []Reason{{Code: "verify.constraints_invalid", Severity: SevFail,
-		Message: "the restored database is missing indexes or constraints the dump contains",
+		Message: message,
 		Detail:  ch.Detail, Check: ch.ID}}
 }
 

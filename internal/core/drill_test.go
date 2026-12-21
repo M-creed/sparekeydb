@@ -13,18 +13,19 @@ import (
 // drillEngine is a target that answers the drill without docker or a server, so
 // a test can drive RunDrill from the dump through to the verdict.
 type drillEngine struct {
-	dbname    string
-	tocErr    error
-	tables    string
-	stream    string
-	seqOwners string
-	sequences string
-	maxValue  string
-	server    string
-	restored  string // what COPY returns for a table
-	version   string // what the TOC listing says the dump came from
-	failQuery string // a statement substring that fails, as a dropped connection would
-	rowCount  string // what the count query returns
+	dbname           string
+	tocErr           error
+	tables           string
+	constraintCounts string
+	stream           string
+	seqOwners        string
+	sequences        string
+	maxValue         string
+	server           string
+	restored         string // what COPY returns for a table
+	version          string // what the TOC listing says the dump came from
+	failQuery        string // a statement substring that fails, as a dropped connection would
+	rowCount         string // what the count query returns
 }
 
 func (e *drillEngine) Kind() string                    { return "docker" }
@@ -93,6 +94,9 @@ func (e *drillEngine) Query(ctx context.Context, sql string) (string, error) {
 	case strings.Contains(sql, "format('%I.%I'"):
 		return "public.t\tpublic.t", nil
 	case strings.Contains(sql, "pg_constraint"):
+		if e.constraintCounts != "" {
+			return e.constraintCounts, nil
+		}
 		return "0|0", nil
 	case strings.Contains(sql, "pg_extension"):
 		return "", nil
