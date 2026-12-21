@@ -26,6 +26,7 @@ type drillEngine struct {
 	version          string // what the TOC listing says the dump came from
 	failQuery        string // a statement substring that fails, as a dropped connection would
 	rowCount         string // what the count query returns
+	restoreErr       error
 }
 
 func (e *drillEngine) Kind() string                    { return "docker" }
@@ -36,6 +37,9 @@ func (e *drillEngine) Info() *TargetInfo {
 }
 func (e *drillEngine) ServerVersion(ctx context.Context) (string, error) { return e.server, nil }
 func (e *drillEngine) Restore(ctx context.Context, dumpRef, format string, args []string) (RestoreOutcome, error) {
+	if e.restoreErr != nil {
+		return RestoreOutcome{ExitCode: 1, Command: append([]string{"pg_restore"}, args...)}, e.restoreErr
+	}
 	return RestoreOutcome{ExitCode: 0, Command: append([]string{"pg_restore"}, args...)}, nil
 }
 func (e *drillEngine) ListTOC(ctx context.Context, _ string, format string) (string, error) {

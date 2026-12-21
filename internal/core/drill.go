@@ -418,8 +418,15 @@ func (d *drill) execute(ctx context.Context) {
 	if rerr != nil {
 		code := "internal.error"
 		msg := "the restore process could not be run"
-		if isToolMissing(rerr.Error()) {
+		switch {
+		case isToolMissing(rerr.Error()):
 			code, msg = "environment.tool_missing", "pg_restore is not installed, or not on PATH"
+		case errors.Is(rerr, context.Canceled) || errors.Is(ctx.Err(), context.Canceled):
+			// Ctrl-C is not an internal fault: the user stopped the run, and the
+			// report should say that rather than blame the tool.
+			code, msg = "restore.interrupted", "the drill was interrupted before the restore finished"
+		case errors.Is(rerr, context.DeadlineExceeded) || errors.Is(ctx.Err(), context.DeadlineExceeded):
+			code, msg = "restore.interrupted", "the drill ran out of time before the restore finished"
 		}
 		rep.AddReason(code, SevError, msg, rerr.Error(), "restore", "")
 	}
@@ -673,6 +680,13 @@ func (d *drill) startEngine(ctx context.Context) error {
 		if err := eng.Start(ctx); err != nil {
 			if isToolMissing(err.Error()) {
 				d.rep.AddReason("environment.tool_missing", SevError, "psql is not installed, or not on PATH", err.Error(), "target.start", "")
+				return err
+			}
+			// A scratch database that cannot be created is not a timeout: naming
+			// the real failure sends the reader to the right place.
+			if strings.Contains(err.Error(), "could not create the scratch database") {
+				d.rep.AddReason("target.create_database", SevError,
+					"the scratch database could not be created on the local target", err.Error(), "target.start", "")
 				return err
 			}
 			msg := "the local target could not be reached"
