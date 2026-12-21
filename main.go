@@ -18,6 +18,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -52,8 +53,8 @@ run options:
   --ignore-error REGEX    treat a restore error matching this as expected (repeatable)
   --checksum-tables LIST  comma separated tables to checksum
   --no-checksum           skip data checksums
-  --jobs N                pg_restore --jobs (default 1)
-  --timeout DURATION      whole drill timeout (default 15m)
+  --jobs N                pg_restore --jobs, 1 to 8 (default 1)
+  --timeout DURATION      whole drill timeout, as 15m or 90s (default 15m)
   --keep-container        leave the container running for inspection (docker target only)
   --preserve-owner        restore ownership and ACLs instead of --no-owner --no-acl
   --expect-database NAME  fail unless the dump records this database name
@@ -171,12 +172,15 @@ func cmdRun(args []string) int {
 		htmlOut  = fs.String("html", "", "HTML report path")
 		checksum = fs.String("checksum-tables", "", "comma separated tables")
 		noSum    = fs.Bool("no-checksum", false, "skip data checksums")
-		jobs     = fs.Int("jobs", 1, "pg_restore --jobs")
-		timeout  = fs.Duration("timeout", 15*time.Minute, "whole drill timeout")
-		keep     = fs.Bool("keep-container", false, "leave the container running")
-		preserve = fs.Bool("preserve-owner", false, "restore ownership and ACLs")
-		expectDB = fs.String("expect-database", "", "the database the dump must record")
-		quiet    = fs.Bool("quiet", false, "only print the verdict")
+		// --jobs and --timeout are read as text and parsed here. Left to the
+		// flag package, --timeout abc prints Go's own parse error, which names
+		// neither the flag nor the shape a duration has.
+		jobsStr    = fs.String("jobs", "1", "pg_restore --jobs")
+		timeoutStr = fs.String("timeout", "15m", "whole drill timeout")
+		keep       = fs.Bool("keep-container", false, "leave the container running")
+		preserve   = fs.Bool("preserve-owner", false, "restore ownership and ACLs")
+		expectDB   = fs.String("expect-database", "", "the database the dump must record")
+		quiet      = fs.Bool("quiet", false, "only print the verdict")
 	)
 	var ignore stringList
 	fs.Var(&ignore, "ignore-error", "regex for an error to accept (repeatable)")
@@ -187,17 +191,27 @@ func cmdRun(args []string) int {
 		fmt.Fprintln(os.Stderr, "sparekeydb run: --dump is required")
 		return 2
 	}
+	jobs, jerr := parseJobs(*jobsStr)
+	if jerr != "" {
+		fmt.Fprintln(os.Stderr, "sparekeydb run: "+jerr)
+		return 2
+	}
+	timeout, terr := parseTimeout(*timeoutStr)
+	if terr != "" {
+		fmt.Fprintln(os.Stderr, "sparekeydb run: "+terr)
+		return 2
+	}
 	// A flag that cannot mean anything is refused here, by name, instead of
 	// reaching pg_restore or the scheduler and failing somewhere that does not
 	// say which flag was wrong.
-	if bad := badRunFlags(*target, *image, *jobs, *timeout, *jsonOut, *htmlOut); bad != "" {
+	if bad := badRunFlags(*target, *image, jobs, timeout, *jsonOut, *htmlOut); bad != "" {
 		fmt.Fprintln(os.Stderr, "sparekeydb run: "+bad)
 		return 2
 	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	ctx, cancel := context.WithTimeout(ctx, *timeout)
+	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
 	logf := logfFor(quiet)
@@ -214,8 +228,8 @@ func cmdRun(args []string) int {
 		IgnoreErrors:    ignore,
 		ChecksumTables:  splitList(*checksum),
 		NoChecksum:      *noSum,
-		Jobs:            *jobs,
-		Timeout:         *timeout,
+		Jobs:            jobs,
+		Timeout:         timeout,
 		KeepContainer:   *keep,
 		PreserveOwner:   *preserve,
 		ExpectDatabase:  *expectDB,
@@ -358,6 +372,31 @@ func baseName(p string) string {
 
 // badRunFlags names the first flag whose value cannot work, or "" when they all
 // can. Each message names the flag so the reader does not have to guess.
+// maxJobs is the most restore workers the tool will start. pg_restore opens a
+// connection per job, and past a handful they queue on the same server: 999
+// accepted today, and the restore it produced was broken rather than faster.
+const maxJobs = 8
+
+// parseJobs reads --jobs. The flag package's own message for a non-number is
+// Go's parse error, which does not say what the flag is for.
+func parseJobs(v string) (int, string) {
+	n, err := strconv.Atoi(strings.TrimSpace(v))
+	if err != nil {
+		return 0, fmt.Sprintf("--jobs %q is not a number; it is how many parallel restore workers to use, 1 to %d", v, maxJobs)
+	}
+	return n, ""
+}
+
+// parseTimeout reads --timeout. Same reason: a duration is parsed here so the
+// message can say what a duration looks like.
+func parseTimeout(v string) (time.Duration, string) {
+	d, err := time.ParseDuration(strings.TrimSpace(v))
+	if err != nil {
+		return 0, fmt.Sprintf("--timeout %q is not a duration; write it as 15m, 90s or 1h30m", v)
+	}
+	return d, ""
+}
+
 func badRunFlags(target, image string, jobs int, timeout time.Duration, jsonOut, htmlOut string) string {
 	switch target {
 	case "docker", "local":
@@ -369,6 +408,9 @@ func badRunFlags(target, image string, jobs int, timeout time.Duration, jsonOut,
 	}
 	if jobs < 1 {
 		return fmt.Sprintf("--jobs %d is below 1; pg_restore needs at least one job", jobs)
+	}
+	if jobs > maxJobs {
+		return fmt.Sprintf("--jobs %d is above the maximum of %d; pg_restore opens one connection per job and past %d they wait on the same server instead of restoring faster", jobs, maxJobs, maxJobs)
 	}
 	if timeout <= 0 {
 		return fmt.Sprintf("--timeout %s is not positive; give a duration such as 15m", timeout)

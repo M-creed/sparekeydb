@@ -130,8 +130,8 @@ Both report paths default to `./sparekeydb-<run id>.json` and `.html`.
 | `--ignore-error REGEX` | repeatable, matched against each stderr line |
 | `--checksum-tables LIST` | tables to checksum, default the manifest's digests or 3 sampled tables |
 | `--no-checksum` | skip data checksums |
-| `--jobs N` | `pg_restore --jobs` |
-| `--timeout DURATION` | whole drill, default 15m |
+| `--jobs N` | `pg_restore --jobs`, 1 to 8 |
+| `--timeout DURATION` | whole drill, default 15m; written as 15m, 90s or 1h30m |
 | `--keep-container` | leave the container running for inspection (docker target only; the local target has no container to keep) |
 | `--preserve-owner` | restore ownership and ACLs instead of `--no-owner --no-acl` |
 | `--expect-database NAME` | fail unless the dump records this database name |

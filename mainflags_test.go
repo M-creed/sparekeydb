@@ -42,3 +42,50 @@ func contains(s, sub string) bool {
 	}
 	return false
 }
+
+// A duration that is not a duration gets the tool's own sentence, not Go's
+// parse error: "invalid value "abc" for flag -timeout" names neither the shape a
+// duration has nor what the flag does.
+func TestABadTimeoutIsRefusedInTheToolsOwnWords(t *testing.T) {
+	var code int
+	out := captureStderr(t, func() {
+		code = cmdRun([]string{"--dump", "x.dump", "--timeout", "abc"})
+	})
+	if code != 2 {
+		t.Fatalf("exit code %d, want 2", code)
+	}
+	for _, want := range []string{"--timeout", "abc", "not a duration", "15m"} {
+		if !contains(out, want) {
+			t.Fatalf("the message does not say %q: %s", want, out)
+		}
+	}
+	if contains(out, "invalid value") {
+		t.Fatalf("the message is Go's parse error: %s", out)
+	}
+}
+
+func TestABadJobsValueIsRefusedInTheToolsOwnWords(t *testing.T) {
+	var code int
+	out := captureStderr(t, func() {
+		code = cmdRun([]string{"--dump", "x.dump", "--jobs", "many"})
+	})
+	if code != 2 {
+		t.Fatalf("exit code %d, want 2", code)
+	}
+	for _, want := range []string{"--jobs", "many", "not a number"} {
+		if !contains(out, want) {
+			t.Fatalf("the message does not say %q: %s", want, out)
+		}
+	}
+}
+
+// --jobs 999 used to be accepted and produced a broken restore. pg_restore opens
+// a connection per job; past the cap they queue on the same server.
+func TestJobsIsCapped(t *testing.T) {
+	if got := badRunFlags("docker", "postgres:16", 999, time.Minute, "", ""); !contains(got, "--jobs 999") || !contains(got, "maximum") {
+		t.Fatalf("999 jobs was not refused by name: %q", got)
+	}
+	if got := badRunFlags("docker", "postgres:16", maxJobs, time.Minute, "", ""); got != "" {
+		t.Fatalf("the cap itself was refused: %q", got)
+	}
+}
