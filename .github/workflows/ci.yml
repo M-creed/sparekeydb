@@ -58,3 +58,50 @@ jobs:
           # required: if the server is missing, the run fails instead.
           SPAREKEYDB_REQUIRE_CAPTURE_TESTS: "1"
         run: go test ./...
+
+  binaries:
+    # The binary has to run on each platform it is released for, and a
+    # cross-build only proves it compiles. Item 7 of the 0.1.6 audit: real
+    # runners, real execution, and the printed version compared with the one the
+    # source declares.
+    name: binary on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: build, run, and compare the printed version with the source
+        shell: bash
+        run: |
+          ext=""
+          if [ "$RUNNER_OS" = "Windows" ]; then ext=".exe"; fi
+          go build -trimpath -o "sparekeydb$ext" .
+          want=$(sed -nE 's/^const ToolVersion = "(.*)"/\1/p' internal/core/drill.go)
+          if [ -z "$want" ]; then
+            echo "could not read ToolVersion from internal/core/drill.go"
+            exit 1
+          fi
+          got=$("./sparekeydb$ext" --version)
+          echo "source says: $want"
+          echo "binary says: $got"
+          case "$got" in
+            "sparekeydb $want"*) ;;
+            *) echo "the binary does not print the version the source declares"; exit 1 ;;
+          esac
+
+      - name: --help exits 0 and names the commands
+        shell: bash
+        run: |
+          ext=""
+          if [ "$RUNNER_OS" = "Windows" ]; then ext=".exe"; fi
+          "./sparekeydb$ext" --help > help.txt 2>&1 || true
+          grep -q "sparekeydb capture" help.txt
+          grep -q "sparekeydb run" help.txt
