@@ -259,6 +259,10 @@ the report should say out loud, not a verdict.
 - `pass_unverified`: everything above except the manifest. The restore is
   faithful to the dump; nothing proves the dump is complete. This is the honest
   answer for a drill run without `capture`, and it is never reported as `pass`.
+  It is also the answer when a check the verdict rests on could not run
+  (`verify.check_skipped`): a drill that did not take the measurement has not
+  earned the green light. Checks that skip by configuration (no extensions in
+  the source, no sequences, checksums turned off) do not change the verdict.
 - `fail`: the drill ran to the end but the backup, the dump or the restore is
   not sound.
 - `error`: the drill could not run at all: Docker missing, image pull failed,
@@ -357,6 +361,9 @@ Stable list. New codes are added, existing ones are not renamed.
 | `environment.image_pull_failed` | error | The image could not be pulled: pull access denied, manifest unknown, no such image. |
 | `target.start` | error | The container started but its server never became ready, or exited on the way up. |
 | `environment.target_timeout` | error | The target never accepted a connection. |
+| `environment.tool_missing` | error | `pg_restore` or `psql` is not installed, or not on PATH. |
+| `manifest.invalid` | error | The manifest cannot be used: unreadable, not JSON, an unknown manifest schema, or it lists no tables. |
+| `verify.check_skipped` | warn | A check the verdict rests on (`verify.connect`, `verify.tables`, `verify.rowcounts`, `verify.constraints`) could not run, so the drill steps down from `pass` to `pass_unverified`. |
 | `dump.unreadable` | error | The file is missing, empty, or not a dump pg_restore can read. |
 | `dump.unsupported_format` | error | Recognised as none of custom, tar, directory, plain SQL. |
 | `dump.truncated` | fail | The dump ends mid-section; the restore is still attempted so the report shows how much survived. |
