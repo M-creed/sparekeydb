@@ -1,6 +1,7 @@
 package core
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 )
@@ -113,5 +114,63 @@ func TestLoadManifestRejectsNonManifests(t *testing.T) {
 	}
 	if _, err := LoadManifest(path); err != nil {
 		t.Errorf("a real manifest was rejected: %v", err)
+	}
+}
+
+// An empty database is a real source, and its manifest is the only way to prove
+// a restore of it. Rejecting every manifest with no tables made that
+// impossible; what must stay rejected is a file with no tables and no sign of
+// having been captured.
+func TestLoadManifestAcceptsAnEmptyCapturedSource(t *testing.T) {
+	dir := t.TempDir()
+	good := `{"schema_version":"1.1","captured_at":"2026-12-20T20:15:02Z",
+	          "source":{"dsn_redacted":"postgres://u:****@h:5432/empty","database":"empty","server_version":"16.4"},
+	          "tables":[],"rows_by_table":{},"rows_total":0,"sequences":{}}`
+	path := dir + "/empty.json"
+	if err := writeFile(path, good); err != nil {
+		t.Fatal(err)
+	}
+	m, err := LoadManifest(path)
+	if err != nil {
+		t.Fatalf("a manifest from an empty database was rejected: %v", err)
+	}
+	if len(m.Tables) != 0 || m.Source.Database != "empty" {
+		t.Errorf("loaded %+v, want the empty source it records", m)
+	}
+
+	// The same empty table list with the capture evidence missing, one piece at
+	// a time, stays a malformed manifest.
+	bad := map[string]string{
+		"no-captured-at": `{"schema_version":"1.1","source":{"database":"empty"},"tables":[],"rows_by_table":{},"rows_total":0,"sequences":{}}`,
+		"no-database":    `{"schema_version":"1.1","captured_at":"2026-12-20T20:15:02Z","source":{},"tables":[],"rows_by_table":{},"rows_total":0,"sequences":{}}`,
+		"neither":        `{"schema_version":"1.1","tables":[],"rows_by_table":{},"rows_total":0,"sequences":{}}`,
+	}
+	for name, body := range bad {
+		p := dir + "/" + name + ".json"
+		if err := writeFile(p, body); err != nil {
+			t.Fatal(err)
+		}
+		if m, err := LoadManifest(p); err == nil {
+			t.Errorf("%s loaded as a manifest: %+v", name, m)
+		}
+	}
+}
+
+// The capture side says it too: an empty source's manifest proves only that the
+// source was empty.
+func TestCaptureWarnsAboutAnEmptySource(t *testing.T) {
+	var lines []string
+	warnAboutCapture(&Manifest{}, func(format string, args ...any) {
+		lines = append(lines, fmt.Sprintf(format, args...))
+	})
+	if len(lines) != 1 || !strings.Contains(lines[0], "no tables") {
+		t.Fatalf("an empty source captured without a warning: %v", lines)
+	}
+	lines = nil
+	warnAboutCapture(&Manifest{Tables: []string{"public.t"}}, func(format string, args ...any) {
+		lines = append(lines, fmt.Sprintf(format, args...))
+	})
+	if len(lines) != 0 {
+		t.Fatalf("a normal capture warned: %v", lines)
 	}
 }

@@ -99,6 +99,7 @@ func Capture(ctx context.Context, dsn string, opts CaptureOptions) (*Manifest, e
 		return nil, err
 	}
 	m.Tables = splitLines(out)
+	warnAboutCapture(m, logf)
 
 	logf("counting rows")
 	// The source is read through the DSN itself: the engine's own Query talks to
@@ -247,8 +248,13 @@ func LoadManifest(path string) (*Manifest, error) {
 		return nil, fmt.Errorf("%s declares manifest schema %q; this build reads %s",
 			path, m.SchemaVersion, strings.Join(ManifestSchemas, " and "))
 	}
-	if len(m.Tables) == 0 {
-		return nil, fmt.Errorf("%s lists no tables, so it cannot prove anything about a dump", path)
+	// No tables is not the same as no manifest. A source that really held no
+	// tables captures an empty list, and refusing that manifest would make the
+	// tool unable to verify a restore of an empty database. What cannot be
+	// accepted is a file that has no tables and no sign of having been
+	// captured: that is a malformed manifest, not an empty source.
+	if len(m.Tables) == 0 && (m.CapturedAt == "" || m.Source.Database == "") {
+		return nil, fmt.Errorf("%s lists no tables and does not record when and from which database it was captured, so it cannot prove anything about a dump", path)
 	}
 	if m.RowsByTable == nil {
 		m.RowsByTable = map[string]int64{}
@@ -386,4 +392,14 @@ func hashCopyReader(rc io.ReadCloser) (string, int64, error) {
 		}
 	}
 	return hashSorted(lines), int64(len(lines)), nil
+}
+
+// warnAboutCapture says what a manifest cannot prove, at the moment it is
+// written, so the person capturing hears it before they rely on it. The drill
+// accepts an empty source's manifest as an honest record of an empty database;
+// this is where the tool says that is all it is.
+func warnAboutCapture(m *Manifest, logf func(string, ...any)) {
+	if len(m.Tables) == 0 {
+		logf("warning: the source database has no tables, so this manifest records an empty database and proves nothing about a dump of anything else")
+	}
 }
