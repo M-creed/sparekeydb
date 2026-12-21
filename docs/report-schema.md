@@ -368,8 +368,9 @@ Stable list. New codes are added, existing ones are not renamed.
 | `target.start` | error | The container started but its server never became ready, or exited on the way up. |
 | `environment.target_timeout` | error | The target never accepted a connection. |
 | `environment.tool_missing` | error | `pg_restore` or `psql` is not installed, or not on PATH. |
-| `manifest.invalid` | error | The manifest cannot be used: unreadable, not JSON, an unknown manifest schema, or it lists no tables. |
+| `manifest.invalid` | error | The manifest cannot be used: unreadable, not JSON, an unknown manifest schema, or it lists no tables and does not record when and from which database it was captured. A manifest from a source that really held no tables is accepted, and `capture` warns when it writes one. |
 | `verify.check_skipped` | warn | A check the verdict rests on could not run. The detail lists each one with the reason it gave. Covers `verify.connect`, `verify.tables`, `verify.rowcounts`, `verify.constraints`, and any check that skipped with `failed_to_run`. The drill steps down from `pass` to `pass_unverified`, and this reason is what tells a reader why the run exited 3. |
+| `verify.digest_skipped` | warn | The manifest could not hash some tables: they are over the digest cap, or the digest query failed on them. The detail names each table with the reason capture recorded. Their contents were not compared, so equal row counts do not prove equal contents and the drill steps down to `pass_unverified`. |
 | `verify.checksum_unverified` | warn | Table data did not match byte for byte and the dump and server are different major versions, where a difference can be formatting rather than lost data. Allowed, but the contents are not proven, so the drill steps down to `pass_unverified`. |
 | `dump.unreadable` | error | The file is missing, empty, or not a dump pg_restore can read. |
 | `dump.unsupported_format` | error | Recognised as none of custom, tar, directory, plain SQL. |
