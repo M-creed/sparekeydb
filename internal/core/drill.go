@@ -179,7 +179,7 @@ func (d *drill) execute(ctx context.Context) {
 		if h.DumpedBy != "" {
 			di.DumpedBy = h.DumpedBy
 		}
-		rep.Dump.TOC = TOC{
+		rep.Dump.TOC = &TOC{
 			EntriesTotal: h.Entries,
 			Tables:       h.Tables,
 			Sequences:    h.Sequences,
@@ -377,23 +377,31 @@ func (d *drill) execute(ctx context.Context) {
 	}
 	rep.Dump.ExpectedSource = exp.Source
 	rep.Dump.Expected = Expected{Tables: len(exp.Tables), RowsByTable: exp.RowsByTable, RowsTotal: exp.RowsTotal}
-	if len(stats.Extensions) > len(rep.Dump.TOC.Extensions) {
-		rep.Dump.TOC.Extensions = stats.Extensions
+	// A plain SQL dump has no listing at all, so its own text fills the counts.
+	// A listing that was attempted and failed is different: the counts stay
+	// unknown rather than being borrowed from a parse of the same file.
+	if d.tocErr == nil && rep.Dump.TOC == nil {
+		rep.Dump.TOC = &TOC{}
 	}
-	if rep.Dump.TOC.Tables == 0 {
-		rep.Dump.TOC.Tables = len(stats.Tables)
-	}
-	if rep.Dump.TOC.Sequences == 0 {
-		rep.Dump.TOC.Sequences = len(stats.Sequences)
-	}
-	if rep.Dump.TOC.Schemas == nil {
-		rep.Dump.TOC.Schemas = stats.Schemas
-	}
-	if rep.Dump.TOC.Indexes == 0 {
-		rep.Dump.TOC.Indexes = stats.Indexes
-	}
-	if rep.Dump.TOC.Functions == 0 {
-		rep.Dump.TOC.Functions = stats.Functions
+	if rep.Dump.TOC != nil {
+		if len(stats.Extensions) > len(rep.Dump.TOC.Extensions) {
+			rep.Dump.TOC.Extensions = stats.Extensions
+		}
+		if rep.Dump.TOC.Tables == 0 {
+			rep.Dump.TOC.Tables = len(stats.Tables)
+		}
+		if rep.Dump.TOC.Sequences == 0 {
+			rep.Dump.TOC.Sequences = len(stats.Sequences)
+		}
+		if rep.Dump.TOC.Schemas == nil {
+			rep.Dump.TOC.Schemas = stats.Schemas
+		}
+		if rep.Dump.TOC.Indexes == 0 {
+			rep.Dump.TOC.Indexes = stats.Indexes
+		}
+		if rep.Dump.TOC.Functions == 0 {
+			rep.Dump.TOC.Functions = stats.Functions
+		}
 	}
 
 	// 6. The restore itself, timed on its own.
