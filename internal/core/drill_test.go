@@ -230,3 +230,54 @@ func TestFillTimingKeepsThePhasesInsideTheTotal(t *testing.T) {
 		t.Fatalf("overhead = %d, want 85", tm.OverheadMS)
 	}
 }
+
+// A manifest that could not hash a table is not a clean comparison: the run has
+// to say so, name the table, and step down to pass_unverified. Equal row counts
+// are not equal contents, which is the whole reason the digests exist.
+func TestSkippedDigestIsNotACleanPass(t *testing.T) {
+	eng := &drillEngine{server: "16.4", version: "16.4", restored: "1\n"}
+	useEngine(t, eng)
+
+	path := filepath.Join(t.TempDir(), "shop.manifest.json")
+	body := `{
+  "schema_version": "` + SchemaVersion + `",
+  "tool": "sparekeydb test",
+  "captured_at": "2026-12-21T01:48:24Z",
+  "source": {"database": "shop", "server_version": "16.4"},
+  "tables": ["public.t"],
+  "rows_by_table": {"public.t": 1},
+  "rows_total": 1,
+  "schemas": ["public"],
+  "extensions": [],
+  "sequences": {},
+  "digest_skipped": {"public.t": "400 MB is over the digest cap"},
+  "digest_algorithm": "sha256"
+}`
+	if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	rep, err := RunDrill(context.Background(), Options{
+		DumpPath:     "../../test/fixtures/good.dump",
+		ManifestPath: path,
+		TargetKind:   "docker",
+	})
+	if err != nil {
+		t.Fatalf("drill: %v", err)
+	}
+	if !rep.HasReason("verify.digest_skipped") {
+		t.Fatalf("a manifest with an unhashed table produced no verify.digest_skipped: %v", rep.Run.FailureReasons)
+	}
+	var noted bool
+	for _, n := range rep.Notes {
+		if strings.Contains(n, "public.t") && strings.Contains(n, "not compared") {
+			noted = true
+		}
+	}
+	if !noted {
+		t.Errorf("no note names the table that was not compared: %v", rep.Notes)
+	}
+	if rep.Run.Result != ResultPassUnverified || rep.Run.ExitCode != 3 {
+		t.Fatalf("verdict = %s exit %d, want pass_unverified exit 3", rep.Run.Result, rep.Run.ExitCode)
+	}
+}

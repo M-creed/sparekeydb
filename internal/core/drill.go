@@ -292,6 +292,25 @@ func (d *drill) execute(ctx context.Context) {
 			HasDigests:    len(m.Digests) > 0,
 		}
 		rep.Notes = append(rep.Notes, "completeness was checked against a manifest captured at "+orDash(m.CapturedAt))
+		// A table the manifest could not hash is a table whose contents this run
+		// cannot prove, and until now the run said nothing about it: the
+		// comparison read complete while covering fewer tables.
+		if len(m.DigestSkipped) > 0 {
+			skipped := make([]string, 0, len(m.DigestSkipped))
+			for table := range m.DigestSkipped {
+				skipped = append(skipped, table)
+			}
+			sort.Strings(skipped)
+			detail := make([]string, 0, len(skipped))
+			for _, table := range skipped {
+				detail = append(detail, table+": "+m.DigestSkipped[table])
+			}
+			rep.Notes = append(rep.Notes, "the manifest has no digest for "+strings.Join(skipped, ", ")+", so their contents were not compared")
+			rep.AddReason("verify.digest_skipped", SevWarn,
+				fmt.Sprintf("%d %s in the manifest could not be hashed, so their contents are not proven", len(skipped), plural(len(skipped), "table", "tables")),
+				strings.Join(detail, "; ")+"; equal row counts do not prove equal contents, so this run is restored but not proven",
+				"verification", "")
+		}
 	} else {
 		rep.Notes = append(rep.Notes, "no manifest was supplied: the restore was checked against the dump's own contents, which cannot show data the dump never had")
 		if d.opts.RequireManifest {
