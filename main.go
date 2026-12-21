@@ -36,7 +36,7 @@ capture options (run before pg_dump, against the source database):
   --out FILE              where to write the manifest
   --digests               also hash each table's data (slower, stronger)
   --digest-tables LIST    comma separated tables to hash
-  --digest-max-bytes N    skip hashing tables bigger than this (default 512MB)
+  --digest-max-bytes N    skip hashing tables bigger than this (default 512 MiB)
   --quiet                 print only the one-line summary
 
 run options:

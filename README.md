@@ -115,7 +115,7 @@ Both report paths default to `./sparekeydb-<run id>.json` and `.html`.
 | `--out FILE` | where to write the manifest |
 | `--digests` | also hash each table's data |
 | `--digest-tables LIST` | hash only these tables |
-| `--digest-max-bytes N` | skip hashing tables bigger than this (default 512 MB) |
+| `--digest-max-bytes N` | skip hashing tables bigger than this (default 512 MiB) |
 
 `run`:
 
@@ -221,7 +221,7 @@ A check that cannot run is reported as `skip` with the reason, never dropped.
 - Without `--digests`, a manifest proves the row counts, not the row contents.
   A dump with the right counts and wrong values passes.
 - Checksums cover the manifest's digests, or at most 3 sampled tables under
-  64 MB when there is no manifest.
+  64 MiB when there is no manifest.
 - The dump stream is read once for expectations and once for the restore, so a
   large dump is decompressed twice.
 
