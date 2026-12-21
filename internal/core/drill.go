@@ -591,7 +591,7 @@ func (d *drill) execute(ctx context.Context) {
 // archive listing to read. The archive listing wins when there is one: it is the
 // dump's own record and it is what the presence half was written against.
 func (d *drill) dumpObjects(stats *StreamStats) *TOCHeader {
-	if d.toc != nil || stats == nil {
+	if stats == nil {
 		return nil
 	}
 	if len(stats.IndexNames) == 0 && len(stats.ConstraintNames) == 0 {
