@@ -290,6 +290,7 @@ func (d *drill) execute(ctx context.Context) {
 			Tables:        len(m.Tables),
 			RowsTotal:     m.RowsTotal,
 			HasDigests:    len(m.Digests) > 0,
+			DigestSkipped: len(m.DigestSkipped),
 		}
 		rep.Notes = append(rep.Notes, "completeness was checked against a manifest captured at "+orDash(m.CapturedAt))
 		// A table the manifest could not hash is a table whose contents this run

@@ -78,6 +78,9 @@ type ManifestInfo struct {
 	Tables        int    `json:"tables"`
 	RowsTotal     int64  `json:"rows_total"`
 	HasDigests    bool   `json:"has_digests"`
+	// DigestSkipped counts the tables the manifest could not hash, so the page
+	// can say how many when a run steps down for that reason.
+	DigestSkipped int `json:"digest_skipped,omitempty"`
 }
 
 type Environment struct {

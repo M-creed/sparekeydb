@@ -89,6 +89,16 @@ func RenderHTML(rep *Report) (string, error) {
 	case rep.Run.Result == ResultPassUnverified && len(skipped) > 0:
 		v.Headline = fmt.Sprintf("%s restored in %s, but %d %s could not run, so the backup is not proven",
 			fileName, v.RestoreNum+v.RestoreUnit, len(skipped), plural(len(skipped), "check", "checks"))
+	case rep.Run.Result == ResultPassUnverified && unprovenTableCount(rep) > 0:
+		// The restore itself is fine; what is missing is proof about the
+		// contents of some tables. Saying "completeness is unverified" here
+		// contradicted the subline below, which reports completeness as
+		// verified against the manifest. Both were true of different things, so
+		// the headline now names the thing that is unproven and leaves
+		// completeness to the subline.
+		n := unprovenTableCount(rep)
+		v.Headline = fmt.Sprintf("%s restored in %s, but the contents of %d %s were not proven",
+			fileName, v.RestoreNum+v.RestoreUnit, n, plural(n, "table", "tables"))
 	case rep.Run.Result == ResultPassUnverified:
 		v.Headline = fmt.Sprintf("%s restored in %s, but completeness is unverified", fileName, v.RestoreNum+v.RestoreUnit)
 	default:
@@ -214,6 +224,23 @@ func splitUnit(s string) (string, string) {
 // firstFailure is the first reason that is not a warning. A warning is worth
 // printing, but it is not why the run did not pass, so it never becomes the
 // headline.
+// unprovenTableCount is how many tables this run could not prove the contents
+// of: the manifest's unhashed tables, or the tables whose checksums differed
+// across major versions. Zero means the step-down came from somewhere else.
+func unprovenTableCount(rep *Report) int {
+	if rep.HasReason("verify.digest_skipped") && rep.Manifest != nil && rep.Manifest.DigestSkipped > 0 {
+		return rep.Manifest.DigestSkipped
+	}
+	if rep.HasReason("verify.checksum_unverified") {
+		for _, c := range rep.Verification.Checks {
+			if c.ID == "verify.checksums" && len(c.Items) > 0 {
+				return len(c.Items)
+			}
+		}
+	}
+	return 0
+}
+
 func firstFailure(rep *Report) *Reason {
 	for i := range rep.Run.FailureReasons {
 		if rep.Run.FailureReasons[i].Severity != SevWarn {

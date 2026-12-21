@@ -239,3 +239,57 @@ func TestUnverifiedWithAManifestSaysWhy(t *testing.T) {
 		t.Error("a run without a manifest no longer explains how to prove completeness")
 	}
 }
+
+// The hero used to contradict itself: the headline said completeness was
+// unverified while the subline said it was verified against the manifest, both
+// about the same run. A run that stepped down because some tables could not be
+// proven says that instead, and leaves completeness to the subline.
+func TestHeroNamesWhatIsUnproven(t *testing.T) {
+	cases := []struct {
+		name  string
+		build func(*Report)
+		want  string
+	}{
+		{
+			name: "digest-skipped",
+			build: func(r *Report) {
+				r.Run.Result = ResultPassUnverified
+				r.Run.ExitCode = 3
+				r.Manifest.DigestSkipped = 2
+				r.Run.FailureReasons = []Reason{{Code: "verify.digest_skipped", Severity: SevWarn,
+					Message: "2 tables in the manifest could not be hashed, so their contents are not proven"}}
+			},
+			want: "the contents of 2 tables were not proven",
+		},
+		{
+			name: "checksum-unverified",
+			build: func(r *Report) {
+				r.Run.Result = ResultPassUnverified
+				r.Run.ExitCode = 3
+				r.Run.FailureReasons = []Reason{{Code: "verify.checksum_unverified", Severity: SevWarn,
+					Message: "1 of 1 table differs; the dump and the server are different major versions"}}
+				r.Verification.Checks = append(r.Verification.Checks, Check{
+					ID: "verify.checksums", Title: "Table data matches the source", Status: StatusWarn,
+					Items: []any{ChecksumItem{Table: "public.t", Status: StatusFail}},
+				})
+			},
+			want: "the contents of 1 table were not proven",
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			r := sampleReport()
+			tc.build(r)
+			out := render(t, r)
+			if !strings.Contains(out, tc.want) {
+				t.Errorf("headline does not say %q", tc.want)
+			}
+			if strings.Contains(out, "completeness is unverified") {
+				t.Errorf("the hero still claims completeness is unverified while the subline reports it verified")
+			}
+			if !strings.Contains(out, "completeness verified against the manifest") {
+				t.Errorf("the subline lost the completeness line")
+			}
+		})
+	}
+}
