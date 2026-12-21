@@ -371,6 +371,7 @@ Stable list. New codes are added, existing ones are not renamed.
 | `target.start` | error | The container started but its server never became ready, or exited on the way up. |
 | `environment.target_timeout` | error | The target never accepted a connection. |
 | `environment.tool_missing` | error | `pg_restore` or `psql` is not installed, or not on PATH. |
+| `manifest.wrong_database` | fail | The manifest describes a different database than the dump records, or `--expect-database` named a database the dump is not from. The detail names both: `manifest: shop, dump: h1_src`. A manifest captured on another database cannot prove anything about this dump, so the drill stops before restoring. Plain SQL dumps record no database name; for those the drill adds a note that the pairing could not be checked instead of failing. |
 | `manifest.invalid` | error | The manifest cannot be used: unreadable, not JSON, an unknown manifest schema, or it lists no tables and does not record when and from which database it was captured. A manifest from a source that really held no tables is accepted, and `capture` warns when it writes one. |
 | `verify.check_skipped` | warn | A check the verdict rests on could not run. The detail lists each one with the reason it gave. Covers `verify.connect`, `verify.tables`, `verify.rowcounts`, `verify.constraints`, and any check that skipped with `failed_to_run`. The drill steps down from `pass` to `pass_unverified`, and this reason is what tells a reader why the run exited 3. |
 | `verify.rowcounts_uncounted` | warn | The manifest names one or more tables and carries no row count for them. Each one is named, with what it was compared with instead: the dump's own count when the dump has one, or nothing. `verify.rowcounts` becomes a skip that could not run, `verify.completeness` becomes a skip, `run.completeness` is `unverified`, and the drill steps down to `pass_unverified`. A manifest without a per-table count can prove the restore but not the completeness of the dump. |
@@ -432,3 +433,4 @@ Layout, top to bottom:
 Style: light background, system font stack, monospace for identifiers, numbers
 and hashes, colour only for status chips and the banner, print friendly (status
 is always text, never colour alone).
+
