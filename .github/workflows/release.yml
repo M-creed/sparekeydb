@@ -1,10 +1,13 @@
 name: release
 
-# Builds SpareKeyDB for linux, darwin and windows on amd64 and arm64, then
-# attaches the binaries and a SHA256SUMS file to a GitHub release.
+# Builds SpareKeyDB for linux, darwin and windows on amd64 and arm64, attests
+# each binary's provenance, and attaches the binaries, the attestations and a
+# SHA256SUMS file to a GitHub release.
 #
 # Runs only when a tag is pushed (or when dispatched by hand with an existing
 # tag). A push to main does nothing.
+#
+# Every action is pinned to a commit SHA: a tag can move, a commit cannot.
 
 on:
   push:
@@ -17,21 +20,28 @@ on:
         required: true
         type: string
 
-permissions:
-  contents: write
+# No workflow-wide permissions: each job asks for what it needs and nothing
+# more, so a compromised step cannot write to the repository.
+permissions: {}
 
 env:
   TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+  # The exact toolchain, not a range: a rebuild of the same tag has to compile
+  # with the same compiler it was tested with.
+  GO_VERSION: '1.26.11'
 
 jobs:
   # A tag must not publish anything that has not been vetted and tested.
   check:
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
         with:
-          go-version-file: go.mod
+          go-version: ${{ env.GO_VERSION }}
+          cache: true
       - name: go vet
         run: go vet ./...
       - name: go test
@@ -40,16 +50,19 @@ jobs:
   build:
     needs: check
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
     strategy:
       fail-fast: false
       matrix:
         goos: [linux, darwin, windows]
         goarch: [amd64, arm64]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
         with:
-          go-version-file: go.mod
+          go-version: ${{ env.GO_VERSION }}
+          cache: true
 
       - name: check the tag matches the version in the source
         run: |
@@ -75,7 +88,7 @@ jobs:
           go build -trimpath -buildvcs=true -o "dist/$out" .
           ls -l dist
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: sparekeydb-${{ matrix.goos }}-${{ matrix.goarch }}
           path: dist/*
@@ -84,8 +97,12 @@ jobs:
   release:
     needs: build
     runs-on: ubuntu-24.04
+    permissions:
+      contents: write # create the release and upload the assets
+      id-token: write # sign the provenance attestation
+      attestations: write # store it against the repository
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           path: dist
           merge-multiple: true
@@ -97,12 +114,20 @@ jobs:
           sha256sum sparekeydb_* > SHA256SUMS
           cat SHA256SUMS
 
+      # The attestation is what lets a stranger check that this binary was built
+      # from this commit by this workflow, without trusting the release page:
+      #   gh attestation verify sparekeydb_v0.1.3_linux_amd64 --repo M-creed/sparekeydb
+      - name: attest the binaries
+        uses: actions/attest-build-provenance@977bb373ede98d70efdf65b84cb5f73e068dcc2a # v3
+        with:
+          subject-path: dist/sparekeydb_*
+
       - name: publish release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          notes=$(printf 'SpareKeyDB %s\n\nBinaries are static, built from the tagged source with Go on ubuntu-24.04.\nVerify a download with: sha256sum -c SHA256SUMS' "$TAG")
+          notes=$(printf 'SpareKeyDB %s\n\nBinaries are static, built from the tagged source with Go %s on ubuntu-24.04. Each one carries a build-provenance attestation; check it with:\n\n  gh attestation verify <binary> --repo %s\n\nVerify the download itself with: sha256sum -c SHA256SUMS' "$TAG" "$GO_VERSION" "${{ github.repository }}")
           # The release page can already exist - created by hand, or a re-run on a
           # tag that was published earlier - so upload into it instead of failing.
           if gh release view "$TAG" --repo "${{ github.repository }}" >/dev/null 2>&1; then
