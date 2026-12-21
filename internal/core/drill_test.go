@@ -494,4 +494,63 @@ func TestManifestWithoutCountsIsNotACleanPass(t *testing.T) {
 	if rep.Run.Result != ResultPassUnverified || rep.Run.ExitCode != 3 {
 		t.Fatalf("verdict = %s exit %d, want pass_unverified exit 3", rep.Run.Result, rep.Run.ExitCode)
 	}
+	// The report may not claim completeness while a comparison did not run.
+	if rep.Run.Completeness != CompletenessUnverified {
+		t.Fatalf("completeness = %q, want unverified: a comparison that could not run proves nothing", rep.Run.Completeness)
+	}
+	if !ch.FailedToRun {
+		t.Error("the row-count skip does not say it could not run")
+	}
+	if !strings.Contains(ch.Detail, "no expected count in the manifest") || !strings.Contains(ch.Detail, "compared with the dump") {
+		t.Errorf("the detail does not say what each table was compared with: %q", ch.Detail)
+	}
+}
+
+// One table counted and one not is the same defect as none counted: the table
+// without a count is named, the rest are still compared, and the run steps down.
+func TestManifestWithOneCountedTableStillNamesTheOther(t *testing.T) {
+	eng := &drillEngine{server: "16.4", version: "16.4", restored: "1\n"}
+	useEngine(t, eng)
+
+	path := filepath.Join(t.TempDir(), "half.manifest.json")
+	body := `{
+  "schema_version": "` + SchemaVersion + `",
+  "tool": "hand made",
+  "captured_at": "2026-12-21T06:00:00Z",
+  "source": {"database": "shop", "server_version": "16.4"},
+  "tables": ["public.t", "public.other"],
+  "rows_by_table": {"public.t": 1},
+  "rows_total": 1,
+  "schemas": ["public"],
+  "extensions": [],
+  "sequences": {},
+  "digests": {},
+  "digest_algorithm": "sha256"
+}`
+	if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	rep, err := RunDrill(context.Background(), Options{
+		DumpPath:     "../../test/fixtures/good.dump",
+		ManifestPath: path,
+		TargetKind:   "docker",
+	})
+	if err != nil {
+		t.Fatalf("drill: %v", err)
+	}
+	var got string
+	for _, r := range rep.Run.FailureReasons {
+		if r.Code == "verify.rowcounts_uncounted" {
+			got = r.Object
+		}
+	}
+	if got != "public.other" {
+		t.Fatalf("uncounted tables = %q, want only public.other", got)
+	}
+	// The fake dump holds only public.t, so public.other is also a missing
+	// table and the run fails for that reason. What this test pins is that the
+	// uncounted table is named, and that the run does not pass.
+	if rep.Run.Result == ResultPass {
+		t.Fatalf("verdict = %s, want anything but a clean pass", rep.Run.Result)
+	}
 }

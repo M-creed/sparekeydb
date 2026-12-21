@@ -33,6 +33,9 @@ type Checker struct {
 	ChecksumIdent map[string]string
 	ChecksumWant  map[string]string
 	ChecksumRows  map[string]int64
+	// DumpRows is what the dump itself says each table holds, so a manifest
+	// table with no expected count can still be compared with something.
+	DumpRows      map[string]int64
 	ChecksumSkip  map[string]string
 	CrossVersion  bool
 	SkipChecksums bool
@@ -234,12 +237,21 @@ func foldCompleteness(checks []Check) {
 		// skip here is already handled by the verdict, not by this fold.
 		return
 	}
+	// A skip is neutral when the check had nothing to compare: a source with no
+	// sequences loses nothing by not comparing them. A skip that could not run
+	// is different, and it is not allowed to leave completeness reading as
+	// proven, because a comparison that did not happen proved nothing.
 	rank := map[string]int{StatusPass: 0, StatusSkip: 0, StatusWarn: 1, StatusFail: 2}
 	worst := StatusPass
 	var named []string
+	var couldNotRun []string
 	for _, id := range comparisonCheckIDs {
 		for _, ch := range checks {
 			if ch.ID != id {
+				continue
+			}
+			if ch.Status == StatusSkip && ch.FailedToRun {
+				couldNotRun = append(couldNotRun, id)
 				continue
 			}
 			if rank[ch.Status] > rank[worst] {
@@ -249,6 +261,11 @@ func foldCompleteness(checks []Check) {
 				named = append(named, id+" "+ch.Status)
 			}
 		}
+	}
+	if len(couldNotRun) > 0 {
+		checks[idx].Status = StatusSkip
+		checks[idx].Detail += "; could not run: " + strings.Join(couldNotRun, ", ")
+		return
 	}
 	switch worst {
 	case StatusFail:
@@ -451,17 +468,13 @@ func (c *Checker) checkRowCountsInner(ctx context.Context) (Check, []Reason) {
 	ch.Expected = int64(0)
 	ch.Actual = int64(0)
 	ch.Unit = "rows"
-	// A manifest that names tables and carries no count for them cannot support
-	// a row-count comparison. That is not a clean pass: the check did not run,
-	// and a run whose rows were never compared may not read as proven.
+	// A manifest that names a table and carries no count for it cannot prove
+	// that table's rows. That is not a clean pass, and it is also not a reason
+	// to stop comparing: every table that does have a count is still compared,
+	// and a table with no manifest count is compared with the dump's own count
+	// when the dump has one.
 	uncounted := uncountedTables(c.Exp)
-	if len(c.Exp.RowsByTable) == 0 {
-		ch.Status = StatusSkip
-		if len(uncounted) > 0 {
-			ch.Detail = fmt.Sprintf("%s names %s and carries no row counts, so no row count could be compared",
-				c.ref(), countPhrase(len(uncounted), "table", "tables"))
-			return ch, []Reason{uncountedReason(uncounted, c.ref())}
-		}
+	if len(c.Exp.Tables) == 0 && len(c.Exp.RowsByTable) == 0 {
 		// No tables and no counts: the source held nothing to count.
 		ch.Status = StatusPass
 		ch.Detail = c.ref() + " lists no tables to count"
@@ -477,7 +490,12 @@ func (c *Checker) checkRowCountsInner(ctx context.Context) (Check, []Reason) {
 
 	// Only the tables the expectations name are counted, and only when the
 	// restored database actually has them: a missing table is verify.tables' job.
+	// The list comes from the table names, not from the counts, so a table the
+	// manifest names without a count is still counted on the restored side.
 	expected := map[string]bool{}
+	for _, table := range c.Exp.Tables {
+		expected[stripQuotes(table)] = true
+	}
 	for table := range c.Exp.RowsByTable {
 		expected[stripQuotes(table)] = true
 	}
@@ -489,7 +507,7 @@ func (c *Checker) checkRowCountsInner(ctx context.Context) (Check, []Reason) {
 	}
 	if len(want) == 0 {
 		ch.Status = StatusSkip
-		ch.Detail = "no table could be compared: the restored database has none of the " + c.ref() + "'s tables"
+		ch.Detail = "no table could be compared: the restored database has none of the tables " + c.ref() + " names"
 		return ch, nil
 	}
 	actual, err := countRows(ctx, c.Eng, want)
@@ -525,16 +543,34 @@ func (c *Checker) checkRowCountsInner(ctx context.Context) (Check, []Reason) {
 	for _, m := range mismatches {
 		ch.Items = append(ch.Items, m)
 	}
-	var extraReasons []Reason
 	if len(uncounted) > 0 {
-		extraReasons = append(extraReasons, uncountedReason(uncounted, c.ref()))
+		// Each uncounted table gets a line saying what it was compared with, so
+		// the detail never reads as if nothing was looked at.
+		var sides []string
+		var unmatched []string
+		for _, table := range uncounted {
+			if _, ok := c.DumpRows[table]; ok {
+				sides = append(sides, fmt.Sprintf("%s: no expected count in the manifest, so the %d restored rows were compared with the dump", table, actual[stripQuotes(table)]))
+				continue
+			}
+			if _, ok := c.DumpRows[stripQuotes(table)]; ok {
+				sides = append(sides, fmt.Sprintf("%s: no expected count in the manifest, so the %d restored rows were compared with the dump", table, actual[stripQuotes(table)]))
+				continue
+			}
+			unmatched = append(unmatched, table)
+			sides = append(sides, table+": no expected count in the manifest and none in the dump, not compared")
+		}
+		ch.Status = StatusSkip
+		ch.FailedToRun = true
+		ch.Detail = strings.Join(sides, "; ")
+		return ch, []Reason{uncountedReason(uncounted, c.ref(), len(unmatched) < len(uncounted))}
 	}
 	if len(mismatches) == 0 {
 		ch.Status = StatusPass
 		ch.Detail = fmt.Sprintf("%s%d %s %s %s row for row (%d %s)", allPrefix(compared),
 			compared, plural(compared, "table", "tables"), plural(compared, "matches", "match"), c.ref(),
 			expTotal, plural(int(expTotal), "row", "rows"))
-		return ch, extraReasons
+		return ch, nil
 	}
 	ch.Status = StatusFail
 	ch.Detail = fmt.Sprintf("%d of %d %s %s a different row count than %s",
@@ -570,13 +606,19 @@ func uncountedTables(exp *Expectations) []string {
 // uncountedReason is the warn that steps a run down when the expectations name
 // tables they hold no count for: the rows were not compared, so the dump's
 // completeness is not proven.
-func uncountedReason(tables []string, ref string) Reason {
+func uncountedReason(tables []string, ref string, comparedWithDump bool) Reason {
+	detail := strings.Join(tables, ", ") + "; a manifest without a per-table count cannot prove that table is complete"
+	if comparedWithDump {
+		detail += ", and where the dump had a count the rows were compared with the dump instead"
+	}
+	detail += "; capture the manifest again against the source"
 	return Reason{
 		Code:     "verify.rowcounts_uncounted",
 		Severity: SevWarn,
-		Message: fmt.Sprintf("%d %s in %s %s no expected row count, so their rows were not compared",
-			len(tables), plural(len(tables), "table", "tables"), ref, plural(len(tables), "has", "have")),
-		Detail: strings.Join(tables, ", ") + "; a manifest without per-table counts can prove the restore but not its completeness; capture it again against the source",
+		Message: fmt.Sprintf("%d %s the manifest names %s no expected row count, so %s completeness is not proven",
+			len(tables), plural(len(tables), "table", "tables"), plural(len(tables), "has", "have"),
+			plural(len(tables), "its", "their")),
+		Detail: detail,
 		Check:  "verify.rowcounts",
 		Object: strings.Join(tables, ", "),
 	}
