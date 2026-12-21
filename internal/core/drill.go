@@ -426,7 +426,7 @@ func (d *drill) execute(ctx context.Context) {
 			// report should say that rather than blame the tool.
 			code, msg = "restore.interrupted", "the drill was interrupted before the restore finished"
 		case errors.Is(rerr, context.DeadlineExceeded) || errors.Is(ctx.Err(), context.DeadlineExceeded):
-			code, msg = "restore.interrupted", "the drill ran out of time before the restore finished"
+			code, msg = "restore.timeout", "the drill ran out of time before the restore finished"
 		}
 		rep.AddReason(code, SevError, msg, rerr.Error(), "restore", "")
 	}
@@ -531,22 +531,23 @@ func (d *drill) execute(ctx context.Context) {
 		wantIdent[t] = quoteIdentPath(t)
 	}
 	checker := &Checker{
-		Eng:               d.eng,
-		Dump:              di,
-		DumpObjects:       d.dumpObjects(stats),
-		DumpUnreliable:    d.dumpUnreliable,
-		Exp:               exp,
-		ChecksumTables:    checksumTables,
-		ChecksumRequested: d.opts.ChecksumTables,
-		ChecksumIdent:     wantIdent,
-		ChecksumWant:      wantDigest,
-		ChecksumRows:      wantRows,
-		DumpRows:          stats.RowsByTable,
-		ChecksumSkip:      stats.ChecksumSkip,
-		CrossVersion:      crossVersion,
-		SkipChecksums:     d.opts.NoChecksum,
-		TOC:               d.toc,
-		Manifest:          d.manifest,
+		Eng:                  d.eng,
+		Dump:                 di,
+		DumpObjects:          d.dumpObjects(stats),
+		DumpUnreliable:       d.dumpUnreliable,
+		Exp:                  exp,
+		ChecksumTables:       checksumTables,
+		ChecksumFromManifest: d.manifest != nil && len(d.manifest.Digests) > 0,
+		ChecksumRequested:    d.opts.ChecksumTables,
+		ChecksumIdent:        wantIdent,
+		ChecksumWant:         wantDigest,
+		ChecksumRows:         wantRows,
+		DumpRows:             stats.RowsByTable,
+		ChecksumSkip:         stats.ChecksumSkip,
+		CrossVersion:         crossVersion,
+		SkipChecksums:        d.opts.NoChecksum,
+		TOC:                  d.toc,
+		Manifest:             d.manifest,
 	}
 	vstart := time.Now()
 	rep.Verification.StartedAt = vstart.UTC().Format(time.RFC3339)

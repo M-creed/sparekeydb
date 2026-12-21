@@ -39,6 +39,9 @@ type Checker struct {
 	// DumpObjects is what the dump's own statements say it holds, used when
 	// there is no archive listing: a plain SQL dump has no listing to read.
 	DumpObjects *TOCHeader
+	// ChecksumFromManifest records where the checksum plan came from: the
+	// manifest's digests, or the dump's own sample.
+	ChecksumFromManifest bool
 	// DumpUnreliable is set when the dump's own text could not be read to the
 	// end of a statement. Anything derived from it is partial, so the checks
 	// that use it say they could not run instead of comparing against half a
@@ -192,15 +195,34 @@ func (c *Checker) RunAll(ctx context.Context) ([]Check, []Reason) {
 		reasons = append(reasons, rs...)
 	}
 
-	add(c.checkConnect(ctx))
-	add(c.checkVersion(ctx))
-	add(c.checkTables(ctx))
-	add(c.checkRowCounts(ctx))
-	add(c.checkSequences(ctx))
-	add(c.checkExtensions(ctx))
-	add(c.checkChecksums(ctx))
-	add(c.checkConstraints(ctx))
-	add(c.checkCompleteness(ctx))
+	// A cancelled run is not a broken backup. Once the context is done, the
+	// remaining checks have not run, and they say so instead of each one failing
+	// on the context error and adding up to a report that looks like corruption.
+	interrupted := false
+	stop := func(ch Check, rs []Reason) {
+		if !interrupted && ctx.Err() != nil {
+			interrupted = true
+			reasons = append(reasons, Reason{Code: "verify.interrupted", Severity: SevError,
+				Message: "the drill was interrupted before the checks finished",
+				Detail:  ctx.Err().Error(), Check: ch.ID})
+		}
+		if ctx.Err() != nil {
+			ch.Status = StatusSkip
+			ch.FailedToRun = true
+			ch.Detail = "the drill was interrupted before this check could run"
+		}
+		add(ch, rs)
+	}
+
+	stop(c.checkConnect(ctx))
+	stop(c.checkVersion(ctx))
+	stop(c.checkTables(ctx))
+	stop(c.checkRowCounts(ctx))
+	stop(c.checkSequences(ctx))
+	stop(c.checkExtensions(ctx))
+	stop(c.checkChecksums(ctx))
+	stop(c.checkConstraints(ctx))
+	stop(c.checkCompleteness(ctx))
 
 	// The completeness claim summarizes the comparisons, so it cannot be
 	// greener than they are: a row count that does not match is a dump that did
@@ -323,6 +345,15 @@ func (c *Checker) checkConnect(ctx context.Context) (Check, []Reason) {
 	ch.DurationMS = time.Since(t0).Milliseconds()
 	ch.Expected = "SELECT 1"
 	if err != nil {
+		// A cancelled context is not a broken backup: the user stopped the run.
+		if ctx.Err() != nil {
+			ch.Status = StatusSkip
+			ch.FailedToRun = true
+			ch.Detail = "the drill was interrupted before the restored database could be checked"
+			return ch, []Reason{{Code: "verify.interrupted", Severity: SevError,
+				Message: "the drill was interrupted before the checks could run",
+				Detail:  ctx.Err().Error(), Check: ch.ID}}
+		}
 		ch.Status = StatusFail
 		ch.Actual = "connection failed"
 		ch.Detail = err.Error()
@@ -932,10 +963,10 @@ func (c *Checker) checkChecksumsInner(ctx context.Context) (Check, []Reason) {
 		title = "Table data matches the source"
 	}
 	ch := newCheck("verify.checksums", title)
-	// The checksum plan comes from the manifest's digests when there are any,
-	// and from the dump's own sample otherwise. Only the second is affected by a
-	// partial parse of the dump.
-	if c.DumpUnreliable != "" && len(c.ChecksumWant) == 0 {
+	// Only a plan built from the dump's own sample is affected by a partial
+	// parse. Where the plan came from is carried, not inferred from whether it
+	// happens to be empty: a truncated stream still leaves a sample.
+	if c.DumpUnreliable != "" && !c.ChecksumFromManifest {
 		if ch, done := c.dumpUnreliable(ch); done {
 			return ch, nil
 		}
