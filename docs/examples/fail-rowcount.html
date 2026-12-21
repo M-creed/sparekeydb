@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SpareKeyDB report sk-20261221T133153Z-761710</title>
+<title>SpareKeyDB report sk-20261221T194949Z-40b149</title>
 <style>
 :root{
   --bg:#07090d; --panel:#0c1017; --panel2:#0f151f;
@@ -211,9 +211,9 @@ details summary{cursor:pointer;color:var(--tx3);font-size:11.5px;margin-top:6px}
 <div class="wrap">
 
   <div class="bar">
-    <span class="brand">sparekeydb</span><span class="ver">0.1.5</span>
+    <span class="brand">sparekeydb</span><span class="ver">0.1.6</span>
     <span class="dot">/</span><span>report</span>
-    <span class="right"><span><span class="k">run</span> <span class="v">sk-20261221T133153Z-761710</span></span><span><span class="k">started</span> <span class="v">2026-12-21T13:31:53Z</span></span></span>
+    <span class="right"><span><span class="k">run</span> <span class="v">sk-20261221T194949Z-40b149</span></span><span><span class="k">started</span> <span class="v">2026-12-21T19:49:49Z</span></span></span>
   </div>
 
   <div class="hero fail">
@@ -223,15 +223,15 @@ details summary{cursor:pointer;color:var(--tx3);font-size:11.5px;margin-top:6px}
     </div>
     <div>
       <h1>1 of 5 compared tables have a different row count (1 against the source, 0 against the dump&#39;s own count)</h1>
-      <p class="vsub">5 tables, 18530 rows expected, restore 47 ms, verification 377 ms, completeness unverified: the comparisons did not match the manifest</p>
+      <p class="vsub">5 tables, 18530 rows expected, restore 65 ms, verification 494 ms, completeness failed: the comparisons did not match the manifest</p>
       
     </div>
   </div>
 
   <div class="stats">
-    <div class="stat pri"><div class="l">RESTORE</div><div class="n">47<em>ms</em></div><div class="d">pg_restore, on its own</div></div>
-    <div class="stat"><div class="l">VERIFICATION</div><div class="n">377<em>ms</em></div><div class="d">all checks, after the restore</div></div>
-    <div class="stat"><div class="l">TOTAL</div><div class="n">670<em>ms</em></div><div class="d">every phase below, added up</div></div>
+    <div class="stat pri"><div class="l">RESTORE</div><div class="n">65<em>ms</em></div><div class="d">pg_restore, on its own</div></div>
+    <div class="stat"><div class="l">VERIFICATION</div><div class="n">494<em>ms</em></div><div class="d">all checks, after the restore</div></div>
+    <div class="stat"><div class="l">TOTAL</div><div class="n">813<em>ms</em></div><div class="d">every phase below, added up</div></div>
   </div>
 
   
@@ -241,13 +241,13 @@ details summary{cursor:pointer;color:var(--tx3);font-size:11.5px;margin-top:6px}
     <div class="reason fail">
       <div class="code">verify.rowcount_mismatch &middot; verify.rowcounts</div>
       <div class="msg">1 of 5 compared tables have a different row count (1 against the source, 0 against the dump&#39;s own count)</div>
-      <div class="detail">public.audit 300 vs 0</div>
+      <div class="detail">reporting.daily_totals 30 vs 0</div>
     </div>
     
     <div class="reason fail">
       <div class="code">verify.checksum_mismatch &middot; verify.checksums</div>
       <div class="msg">1 of 5 tables has different data than the source</div>
-      <div class="detail">public.audit</div>
+      <div class="detail">reporting.daily_totals</div>
     </div>
     
   </div>
@@ -255,36 +255,36 @@ details summary{cursor:pointer;color:var(--tx3);font-size:11.5px;margin-top:6px}
 
   <div class="sh"><h2>The dump</h2><span class="ln"></span></div>
   <div class="dg">
-    <div class="k">file</div><div class="v">test/fixtures/missing-data.dump</div>
-    <div class="k">size</div><div class="v">75.7 KiB</div>
-    <div class="k">sha256</div><div class="v hash">1f2821a3ab57f521d591adb33c00a36da90cd6518df9bcdecf4ebf9a239e7e9a</div>
+    <div class="k">file</div><div class="v">/tmp/ex/missing-data.dump</div>
+    <div class="k">size</div><div class="v">88.7 KiB</div>
+    <div class="k">sha256</div><div class="v hash">8653f26e188f3aeb569e1819f145af94e63bbad4e17d067cf24dc7d1457f6677</div>
     <div class="k">format</div><div class="v">custom, gzip</div>
     
     <div class="k">dumped from</div><div class="v">PostgreSQL 14.25 (pg_dump 14.25)</div>
-    <div class="k">taken</div><div class="v">2026-12-21 15:31:45 (dump host local time)</div>
+    <div class="k">taken</div><div class="v">2026-12-21 21:49:45 (dump host local time)</div>
     <div class="k">contains</div><div class="v">5 tables<span class="sep">&middot;</span>3 sequences<span class="sep">&middot;</span>2 indexes<span class="sep">&middot;</span>0 functions<span class="sep">&middot;</span>extensions pgcrypto</div>
     
-    <div class="k">compared against</div><div class="v">manifest <span class="nw">/tmp/reports/example-manifest.json</span>, captured 2026-12-21T13:31:45Z on sk_src, with data digests</div>
+    <div class="k">compared against</div><div class="v">manifest <span class="nw">/tmp/ex/manifest.json</span>, captured 2026-12-21T19:49:44Z on sk_src, with data digests</div>
     <div class="k">should land</div><div class="v">5 tables, 18530 rows (from the manifest)</div>
-    <div class="k">restored into</div><div class="v">local · PostgreSQL 14.25 · sparekeydb_12f9ee29</div>
+    <div class="k">restored into</div><div class="v">local · PostgreSQL 14.25 · sparekeydb_ed03f53f</div>
   </div>
 
   <div class="sh"><h2>Time</h2><span class="ln"></span></div>
   <div class="dg timing">
     
-    <div class="k">read the dump</div><div class="v">37 ms<span class="hint">hash, archive header, contents</span></div>
+    <div class="k">read the dump</div><div class="v">57 ms<span class="hint">hash, archive header, contents</span></div>
     
-    <div class="k">start the target</div><div class="v">108 ms<span class="hint">the server at --dsn</span></div>
+    <div class="k">start the target</div><div class="v">64 ms<span class="hint">the server at --dsn</span></div>
     
-    <div class="k">restore</div><div class="v">47 ms<span class="hint">pg_restore, on its own</span></div>
+    <div class="k">restore</div><div class="v">65 ms<span class="hint">pg_restore, on its own</span></div>
     
-    <div class="k">verification</div><div class="v">377 ms<span class="hint">9 checks</span></div>
+    <div class="k">verification</div><div class="v">494 ms<span class="hint">9 checks</span></div>
     
-    <div class="k">remove the target</div><div class="v">45 ms<span class="hint">container or scratch database</span></div>
+    <div class="k">remove the target</div><div class="v">56 ms<span class="hint">container or scratch database</span></div>
     
-    <div class="k">sparekeydb itself</div><div class="v">56 ms<span class="hint">process start, report assembly</span></div>
+    <div class="k">sparekeydb itself</div><div class="v">77 ms<span class="hint">process start, report assembly</span></div>
     
-    <div class="k tot">total</div><div class="v tot">670 ms<span class="hint">wall clock of the whole run</span></div>
+    <div class="k tot">total</div><div class="v tot">813 ms<span class="hint">wall clock of the whole run</span></div>
     
   </div>
 
@@ -301,7 +301,7 @@ details summary{cursor:pointer;color:var(--tx3);font-size:11.5px;margin-top:6px}
           </td>
           <td class="ex exw">SELECT 1</td>
           <td class="ac acw">1</td>
-          <td class="tm tmw">17 ms</td>
+          <td class="tm tmw">25 ms</td>
         </tr>
       
         <tr class="">
@@ -311,7 +311,7 @@ details summary{cursor:pointer;color:var(--tx3);font-size:11.5px;margin-top:6px}
           </td>
           <td class="ex exw">dump 14.25 &lt;= server 14.25</td>
           <td class="ac acw">dump 14.25, server 14.25</td>
-          <td class="tm tmw">18 ms</td>
+          <td class="tm tmw">25 ms</td>
         </tr>
       
         <tr class="">
@@ -321,7 +321,7 @@ details summary{cursor:pointer;color:var(--tx3);font-size:11.5px;margin-top:6px}
           </td>
           <td class="ex exw">5</td>
           <td class="ac acw">5</td>
-          <td class="tm tmw">21 ms</td>
+          <td class="tm tmw">26 ms</td>
         </tr>
       
         <tr class="fail">
@@ -333,15 +333,15 @@ details summary{cursor:pointer;color:var(--tx3);font-size:11.5px;margin-top:6px}
               <div class="inner">
                 <table>
                   <thead><tr><th>table</th><th>expected rows</th><th>actual rows</th><th>delta</th></tr></thead>
-                  <tbody><tr><td>public.audit</td><td>300</td><td>0</td><td>-300</td></tr></tbody>
+                  <tbody><tr><td>reporting.daily_totals</td><td>30</td><td>0</td><td>-30</td></tr></tbody>
                 </table>
               </div>
             </details>
             
           </td>
           <td class="ex exw">18530</td>
-          <td class="ac acw">18230</td>
-          <td class="tm tmw">38 ms</td>
+          <td class="ac acw">18500</td>
+          <td class="tm tmw">52 ms</td>
         </tr>
       
         <tr class="">
@@ -351,7 +351,7 @@ details summary{cursor:pointer;color:var(--tx3);font-size:11.5px;margin-top:6px}
           </td>
           <td class="ex exw">3</td>
           <td class="ac acw">3</td>
-          <td class="tm tmw">20 ms</td>
+          <td class="tm tmw">26 ms</td>
         </tr>
       
         <tr class="">
@@ -361,7 +361,7 @@ details summary{cursor:pointer;color:var(--tx3);font-size:11.5px;margin-top:6px}
           </td>
           <td class="ex exw">pgcrypto, plpgsql</td>
           <td class="ac acw">pgcrypto, plpgsql</td>
-          <td class="tm tmw">17 ms</td>
+          <td class="tm tmw">25 ms</td>
         </tr>
       
         <tr class="fail">
@@ -373,7 +373,7 @@ details summary{cursor:pointer;color:var(--tx3);font-size:11.5px;margin-top:6px}
               <div class="inner">
                 <table>
                   <thead><tr><th>table</th><th>expected sha256</th><th>actual sha256</th><th>rows</th></tr></thead>
-                  <tbody><tr><td>public.audit</td><td>aad5e9856cd1de2e...</td><td>e3b0c44298fc1c14...</td><td>300</td></tr></tbody>
+                  <tbody><tr><td>reporting.daily_totals</td><td>b3a5fb160001218b...</td><td>e3b0c44298fc1c14...</td><td>30</td></tr></tbody>
                 </table>
               </div>
             </details>
@@ -381,7 +381,7 @@ details summary{cursor:pointer;color:var(--tx3);font-size:11.5px;margin-top:6px}
           </td>
           <td class="ex exw">sha256 of sorted COPY rows</td>
           <td class="ac acw">4 of 5 tables match</td>
-          <td class="tm tmw">108 ms</td>
+          <td class="tm tmw">133 ms</td>
         </tr>
       
         <tr class="">
@@ -391,15 +391,15 @@ details summary{cursor:pointer;color:var(--tx3);font-size:11.5px;margin-top:6px}
           </td>
           <td class="ex exw">0 invalid, 2 indexes and 8 constraints present</td>
           <td class="ac acw">0 invalid indexes, 0 unvalidated constraints, 0 missing</td>
-          <td class="tm tmw">61 ms</td>
+          <td class="tm tmw">75 ms</td>
         </tr>
       
         <tr class="fail">
           <td class="stw"><span class="tag f">fail</span></td>
-          <td class="ck">The dump held everything the source database had<div class="r">the restored database does not match a manifest taken on sk_src at 2026-12-21T13:31:45Z, with data digests compared on 5 tables; failed: verify.rowcounts fail, verify.checksums fail</div>
+          <td class="ck">The dump held everything the source database had<div class="r">the restored database does not match a manifest taken on sk_src at 2026-12-21T19:49:44Z, with data digests compared on 5 tables; failed: verify.rowcounts fail, verify.checksums fail</div>
             
           </td>
-          <td class="ex exw">manifest captured 2026-12-21T13:31:45Z</td>
+          <td class="ex exw">manifest captured 2026-12-21T19:49:44Z</td>
           <td class="ac acw">5 tables, 18530 rows, 3 sequences</td>
           <td class="tm tmw">0 ms</td>
         </tr>
@@ -412,20 +412,20 @@ details summary{cursor:pointer;color:var(--tx3);font-size:11.5px;margin-top:6px}
 
   
   <div class="sh"><h2>Notes</h2><span class="ln"></span></div>
-  <ul class="notes"><li><b>#</b><span>completeness was checked against a manifest captured at 2026-12-21T13:31:45Z</span></li><li><b>#</b><span>ownership and ACLs were not restored (--no-owner --no-acl); pass --preserve-owner to include them</span></li><li><b>#</b><span>checksums compare 5 tables against the manifest&#39;s digests</span></li></ul>
+  <ul class="notes"><li><b>#</b><span>completeness was checked against a manifest captured at 2026-12-21T19:49:44Z</span></li><li><b>#</b><span>ownership and ACLs were not restored (--no-owner --no-acl); pass --preserve-owner to include them</span></li><li><b>#</b><span>checksums compare 5 tables against the manifest&#39;s digests</span></li></ul>
   
 
   <div class="foot">
     <div class="meta">
-      <span>SpareKeyDB <span class="g">0.1.5</span></span>
-      <span>run <span class="v">sk-20261221T133153Z-761710</span></span>
-      <span>started 2026-12-21T13:31:53Z</span>
+      <span>SpareKeyDB <span class="g">0.1.6</span></span>
+      <span>run <span class="v">sk-20261221T194949Z-40b149</span></span>
+      <span>started 2026-12-21T19:49:49Z</span>
       <span>restore status <span class="v">clean</span></span>
     </div>
-    <div class="cmd"><span class="p">$ </span>pg_restore -d postgres://postgres@127.0.0.1:5433/sparekeydb_12f9ee29 --no-owner --no-acl test/fixtures/missing-data.dump</div>
+    <div class="cmd"><span class="p">$ </span>pg_restore -d postgres://postgres@127.0.0.1:5433/sparekeydb_ed03f53f?sslmode=disable --no-owner --no-acl /tmp/ex/missing-data.dump</div>
     <div class="gen">Generated locally by SpareKeyDB. No data left this machine.</div>
   </div>
 </div>
-<script type="application/json" id="sparekeydb-report">{"schema_version":"1.1","run":{"id":"sk-20261221T133153Z-761710","started_at":"2026-12-21T13:31:53Z","finished_at":"2026-12-21T13:31:53Z","duration_ms":670,"result":"fail","exit_code":1,"completeness":"unverified","failure_reasons":[{"code":"verify.rowcount_mismatch","severity":"fail","message":"1 of 5 compared tables have a different row count (1 against the source, 0 against the dump's own count)","detail":"public.audit 300 vs 0","check":"verify.rowcounts"},{"code":"verify.checksum_mismatch","severity":"fail","message":"1 of 5 tables has different data than the source","detail":"public.audit","check":"verify.checksums","object":"public.audit"}]},"environment":{"tool_version":"0.1.5","go_version":"go1.26.11","os":"linux","arch":"amd64","cpus":1,"memory_bytes":2089766912,"pg_client_version":"pg_restore (PostgreSQL) 14.25 (Ubuntu 14.25-0ubuntu0.22.04.2)","pg_restore_path":"/usr/bin/pg_restore"},"manifest":{"path":"/tmp/reports/example-manifest.json","captured_at":"2026-12-21T13:31:45Z","source_version":"14.25 (Ubuntu 14.25-0ubuntu0.22.04.2)","database":"sk_src","tables":5,"rows_total":18530,"has_digests":true},"dump":{"path":"test/fixtures/missing-data.dump","size_bytes":77553,"sha256":"1f2821a3ab57f521d591adb33c00a36da90cd6518df9bcdecf4ebf9a239e7e9a","format":"custom","compression":"gzip","dumped_from_version":"14.25 (Ubuntu 14.25-0ubuntu0.22.04.2)","dumped_by_version":"14.25 (Ubuntu 14.25-0ubuntu0.22.04.2)","dump_date":"2026-12-21 15:31:45 (dump host local time)","archive_version":"1.14.0","toc":{"entries_total":38,"tables":5,"sequences":3,"extensions":["pgcrypto"],"schemas":["reporting"],"large_objects":0,"functions":0,"indexes":2},"expected_source":"manifest","expected":{"tables":5,"rows_by_table":{"public.audit":300,"public.order_items":12000,"public.orders":5000,"public.users":1200,"reporting.daily_totals":30},"rows_total":18530}},"target":{"engine":"local","host":"127.0.0.1","port":5433,"database":"sparekeydb_12f9ee29","server_version":"14.25 (Ubuntu 14.25-0ubuntu0.22.04.2)","startup_ms":108,"kept":false},"restore":{"started_at":"2026-12-21T13:31:53Z","duration_ms":47,"command":["pg_restore","-d","postgres://postgres@127.0.0.1:5433/sparekeydb_12f9ee29","--no-owner","--no-acl","test/fixtures/missing-data.dump"],"exit_code":0,"status":"clean","jobs":1,"stderr_bytes":0,"errors_total":0,"errors_ignored":0,"warnings_total":0,"errors":[]},"verification":{"started_at":"2026-12-21T13:31:53Z","duration_ms":377,"summary":{"pass":6,"warn":0,"fail":3,"skip":0,"total":9},"checks":[{"id":"verify.connect","title":"The restored database accepts queries","status":"pass","expected":"SELECT 1","actual":"1","detail":"","items":[],"duration_ms":17},{"id":"verify.version","title":"Dump version is compatible with the restore server","status":"pass","expected":"dump 14.25 \u003c= server 14.25","actual":"dump 14.25, server 14.25","detail":"same major version","items":[],"duration_ms":18},{"id":"verify.tables","title":"Every table the source had exists after restore","status":"pass","expected":5,"actual":5,"unit":"tables","detail":"all 5 tables from the source are present","items":[],"duration_ms":21},{"id":"verify.rowcounts","title":"Row counts match the source","status":"fail","expected":18530,"actual":18230,"unit":"rows","detail":"1 of 5 compared tables have a different row count (1 against the source, 0 against the dump's own count)","items":[{"table":"public.audit","expected":300,"actual":0,"delta":-300,"status":"fail"}],"duration_ms":38},{"id":"verify.sequences","title":"Sequence positions match the source","status":"pass","expected":3,"actual":3,"unit":"sequences","detail":"all 3 sequence positions match the source","items":[],"duration_ms":20},{"id":"verify.extensions","title":"Every extension the source had is installed","status":"pass","expected":["pgcrypto","plpgsql"],"actual":["pgcrypto","plpgsql"],"detail":"2 extensions from the source are installed","items":[],"duration_ms":17},{"id":"verify.checksums","title":"Table data matches the source","status":"fail","expected":"sha256 of sorted COPY rows","actual":"4 of 5 tables match","detail":"1 of 5 tables has different data than the source","items":[{"table":"public.audit","algorithm":"sha256-copy-sorted","expected":"aad5e9856cd1de2e423f376801348c87dd92627ce4a106a82a863f7269a5099c","actual":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","rows":300,"status":"fail"}],"duration_ms":108},{"id":"verify.constraints","title":"Constraints and indexes are valid after restore","status":"pass","expected":"0 invalid, 2 indexes and 8 constraints present","actual":"0 invalid indexes, 0 unvalidated constraints, 0 missing","detail":"every index and constraint is valid","items":[],"duration_ms":61},{"id":"verify.completeness","title":"The dump held everything the source database had","status":"fail","expected":"manifest captured 2026-12-21T13:31:45Z","actual":"5 tables, 18530 rows, 3 sequences","detail":"the restored database does not match a manifest taken on sk_src at 2026-12-21T13:31:45Z, with data digests compared on 5 tables; failed: verify.rowcounts fail, verify.checksums fail","items":[],"duration_ms":0}]},"timing":{"preflight_ms":37,"startup_ms":108,"restore_ms":47,"verify_ms":377,"cleanup_ms":45,"overhead_ms":56,"total_ms":670,"note":"each phase is timed on its own and rounded up to the nearest millisecond, so the phases can add up to more than total_ms by up to one millisecond per phase; overhead_ms is the part of the run that belongs to none of them (sparekeydb's own start, assembly of the report)"},"artifacts":{"json":"docs/examples/fail-rowcount.json","html":""},"notes":["completeness was checked against a manifest captured at 2026-12-21T13:31:45Z","ownership and ACLs were not restored (--no-owner --no-acl); pass --preserve-owner to include them","checksums compare 5 tables against the manifest's digests"]}</script>
+<script type="application/json" id="sparekeydb-report">{"schema_version":"1.1","run":{"id":"sk-20261221T194949Z-40b149","started_at":"2026-12-21T19:49:49Z","finished_at":"2026-12-21T19:49:50Z","duration_ms":813,"result":"fail","exit_code":1,"completeness":"unverified","failure_reasons":[{"code":"verify.rowcount_mismatch","severity":"fail","message":"1 of 5 compared tables have a different row count (1 against the source, 0 against the dump's own count)","detail":"reporting.daily_totals 30 vs 0","check":"verify.rowcounts"},{"code":"verify.checksum_mismatch","severity":"fail","message":"1 of 5 tables has different data than the source","detail":"reporting.daily_totals","check":"verify.checksums","object":"reporting.daily_totals"}]},"environment":{"tool_version":"0.1.6","go_version":"go1.26.11","os":"linux","arch":"amd64","cpus":1,"memory_bytes":2089766912,"pg_client_version":"pg_restore (PostgreSQL) 14.25 (Ubuntu 14.25-0ubuntu0.22.04.2)","pg_restore_path":"/usr/bin/pg_restore"},"manifest":{"path":"/tmp/ex/manifest.json","captured_at":"2026-12-21T19:49:44Z","source_version":"14.25 (Ubuntu 14.25-0ubuntu0.22.04.2)","database":"sk_src","tables":5,"rows_total":18530,"has_digests":true},"dump":{"path":"/tmp/ex/missing-data.dump","size_bytes":90864,"sha256":"8653f26e188f3aeb569e1819f145af94e63bbad4e17d067cf24dc7d1457f6677","format":"custom","compression":"gzip","dumped_from_version":"14.25 (Ubuntu 14.25-0ubuntu0.22.04.2)","dumped_by_version":"14.25 (Ubuntu 14.25-0ubuntu0.22.04.2)","dump_date":"2026-12-21 21:49:45 (dump host local time)","archive_version":"1.14.0","toc":{"entries_total":38,"tables":5,"sequences":3,"extensions":["pgcrypto"],"schemas":["reporting"],"large_objects":0,"functions":0,"indexes":2},"expected_source":"manifest","expected":{"tables":5,"rows_by_table":{"public.audit":300,"public.order_items":12000,"public.orders":5000,"public.users":1200,"reporting.daily_totals":30},"rows_total":18530}},"target":{"engine":"local","host":"127.0.0.1","port":5433,"database":"sparekeydb_ed03f53f","server_version":"14.25 (Ubuntu 14.25-0ubuntu0.22.04.2)","startup_ms":64,"kept":false},"restore":{"started_at":"2026-12-21T19:49:49Z","duration_ms":65,"command":["pg_restore","-d","postgres://postgres@127.0.0.1:5433/sparekeydb_ed03f53f?sslmode=disable","--no-owner","--no-acl","/tmp/ex/missing-data.dump"],"exit_code":0,"status":"clean","jobs":1,"stderr_bytes":0,"errors_total":0,"errors_ignored":0,"warnings_total":0,"errors":[]},"verification":{"started_at":"2026-12-21T19:49:49Z","duration_ms":494,"summary":{"pass":6,"warn":0,"fail":3,"skip":0,"total":9},"checks":[{"id":"verify.connect","title":"The restored database accepts queries","status":"pass","expected":"SELECT 1","actual":"1","detail":"","items":[],"duration_ms":25},{"id":"verify.version","title":"Dump version is compatible with the restore server","status":"pass","expected":"dump 14.25 \u003c= server 14.25","actual":"dump 14.25, server 14.25","detail":"same major version","items":[],"duration_ms":25},{"id":"verify.tables","title":"Every table the source had exists after restore","status":"pass","expected":5,"actual":5,"unit":"tables","detail":"all 5 tables from the source are present","items":[],"duration_ms":26},{"id":"verify.rowcounts","title":"Row counts match the source","status":"fail","expected":18530,"actual":18500,"unit":"rows","detail":"1 of 5 compared tables have a different row count (1 against the source, 0 against the dump's own count)","items":[{"table":"reporting.daily_totals","expected":30,"actual":0,"delta":-30,"status":"fail"}],"duration_ms":52},{"id":"verify.sequences","title":"Sequence positions match the source","status":"pass","expected":3,"actual":3,"unit":"sequences","detail":"all 3 sequence positions match the source","items":[],"duration_ms":26},{"id":"verify.extensions","title":"Every extension the source had is installed","status":"pass","expected":["pgcrypto","plpgsql"],"actual":["pgcrypto","plpgsql"],"detail":"2 extensions from the source are installed","items":[],"duration_ms":25},{"id":"verify.checksums","title":"Table data matches the source","status":"fail","expected":"sha256 of sorted COPY rows","actual":"4 of 5 tables match","detail":"1 of 5 tables has different data than the source","items":[{"table":"reporting.daily_totals","algorithm":"sha256-copy-sorted","expected":"b3a5fb160001218b789448df1095355da453d7c80f99137b3dd18575884db467","actual":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","rows":30,"status":"fail"}],"duration_ms":133},{"id":"verify.constraints","title":"Constraints and indexes are valid after restore","status":"pass","expected":"0 invalid, 2 indexes and 8 constraints present","actual":"0 invalid indexes, 0 unvalidated constraints, 0 missing","detail":"every index and constraint is valid","items":[],"duration_ms":75},{"id":"verify.completeness","title":"The dump held everything the source database had","status":"fail","expected":"manifest captured 2026-12-21T19:49:44Z","actual":"5 tables, 18530 rows, 3 sequences","detail":"the restored database does not match a manifest taken on sk_src at 2026-12-21T19:49:44Z, with data digests compared on 5 tables; failed: verify.rowcounts fail, verify.checksums fail","items":[],"duration_ms":0}]},"timing":{"preflight_ms":57,"startup_ms":64,"restore_ms":65,"verify_ms":494,"cleanup_ms":56,"overhead_ms":77,"total_ms":813,"note":"each phase is timed on its own and rounded up to the nearest millisecond, so the phases can add up to more than total_ms by up to one millisecond per phase; overhead_ms is the part of the run that belongs to none of them (sparekeydb's own start, assembly of the report)"},"artifacts":{"json":"docs/examples/fail-rowcount.json","html":""},"notes":["completeness was checked against a manifest captured at 2026-12-21T19:49:44Z","ownership and ACLs were not restored (--no-owner --no-acl); pass --preserve-owner to include them","checksums compare 5 tables against the manifest's digests"]}</script>
 </body>
 </html>

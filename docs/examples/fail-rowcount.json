@@ -1,10 +1,10 @@
 {
   "schema_version": "1.1",
   "run": {
-    "id": "sk-20261221T133153Z-761710",
-    "started_at": "2026-12-21T13:31:53Z",
-    "finished_at": "2026-12-21T13:31:53Z",
-    "duration_ms": 670,
+    "id": "sk-20261221T194949Z-40b149",
+    "started_at": "2026-12-21T19:49:49Z",
+    "finished_at": "2026-12-21T19:49:50Z",
+    "duration_ms": 813,
     "result": "fail",
     "exit_code": 1,
     "completeness": "unverified",
@@ -13,21 +13,21 @@
         "code": "verify.rowcount_mismatch",
         "severity": "fail",
         "message": "1 of 5 compared tables have a different row count (1 against the source, 0 against the dump's own count)",
-        "detail": "public.audit 300 vs 0",
+        "detail": "reporting.daily_totals 30 vs 0",
         "check": "verify.rowcounts"
       },
       {
         "code": "verify.checksum_mismatch",
         "severity": "fail",
         "message": "1 of 5 tables has different data than the source",
-        "detail": "public.audit",
+        "detail": "reporting.daily_totals",
         "check": "verify.checksums",
-        "object": "public.audit"
+        "object": "reporting.daily_totals"
       }
     ]
   },
   "environment": {
-    "tool_version": "0.1.5",
+    "tool_version": "0.1.6",
     "go_version": "go1.26.11",
     "os": "linux",
     "arch": "amd64",
@@ -37,8 +37,8 @@
     "pg_restore_path": "/usr/bin/pg_restore"
   },
   "manifest": {
-    "path": "/tmp/reports/example-manifest.json",
-    "captured_at": "2026-12-21T13:31:45Z",
+    "path": "/tmp/ex/manifest.json",
+    "captured_at": "2026-12-21T19:49:44Z",
     "source_version": "14.25 (Ubuntu 14.25-0ubuntu0.22.04.2)",
     "database": "sk_src",
     "tables": 5,
@@ -46,14 +46,14 @@
     "has_digests": true
   },
   "dump": {
-    "path": "test/fixtures/missing-data.dump",
-    "size_bytes": 77553,
-    "sha256": "1f2821a3ab57f521d591adb33c00a36da90cd6518df9bcdecf4ebf9a239e7e9a",
+    "path": "/tmp/ex/missing-data.dump",
+    "size_bytes": 90864,
+    "sha256": "8653f26e188f3aeb569e1819f145af94e63bbad4e17d067cf24dc7d1457f6677",
     "format": "custom",
     "compression": "gzip",
     "dumped_from_version": "14.25 (Ubuntu 14.25-0ubuntu0.22.04.2)",
     "dumped_by_version": "14.25 (Ubuntu 14.25-0ubuntu0.22.04.2)",
-    "dump_date": "2026-12-21 15:31:45 (dump host local time)",
+    "dump_date": "2026-12-21 21:49:45 (dump host local time)",
     "archive_version": "1.14.0",
     "toc": {
       "entries_total": 38,
@@ -86,21 +86,21 @@
     "engine": "local",
     "host": "127.0.0.1",
     "port": 5433,
-    "database": "sparekeydb_12f9ee29",
+    "database": "sparekeydb_ed03f53f",
     "server_version": "14.25 (Ubuntu 14.25-0ubuntu0.22.04.2)",
-    "startup_ms": 108,
+    "startup_ms": 64,
     "kept": false
   },
   "restore": {
-    "started_at": "2026-12-21T13:31:53Z",
-    "duration_ms": 47,
+    "started_at": "2026-12-21T19:49:49Z",
+    "duration_ms": 65,
     "command": [
       "pg_restore",
       "-d",
-      "postgres://postgres@127.0.0.1:5433/sparekeydb_12f9ee29",
+      "postgres://postgres@127.0.0.1:5433/sparekeydb_ed03f53f?sslmode=disable",
       "--no-owner",
       "--no-acl",
-      "test/fixtures/missing-data.dump"
+      "/tmp/ex/missing-data.dump"
     ],
     "exit_code": 0,
     "status": "clean",
@@ -112,8 +112,8 @@
     "errors": []
   },
   "verification": {
-    "started_at": "2026-12-21T13:31:53Z",
-    "duration_ms": 377,
+    "started_at": "2026-12-21T19:49:49Z",
+    "duration_ms": 494,
     "summary": {
       "pass": 6,
       "warn": 0,
@@ -130,7 +130,7 @@
         "actual": "1",
         "detail": "",
         "items": [],
-        "duration_ms": 17
+        "duration_ms": 25
       },
       {
         "id": "verify.version",
@@ -140,7 +140,7 @@
         "actual": "dump 14.25, server 14.25",
         "detail": "same major version",
         "items": [],
-        "duration_ms": 18
+        "duration_ms": 25
       },
       {
         "id": "verify.tables",
@@ -151,26 +151,26 @@
         "unit": "tables",
         "detail": "all 5 tables from the source are present",
         "items": [],
-        "duration_ms": 21
+        "duration_ms": 26
       },
       {
         "id": "verify.rowcounts",
         "title": "Row counts match the source",
         "status": "fail",
         "expected": 18530,
-        "actual": 18230,
+        "actual": 18500,
         "unit": "rows",
         "detail": "1 of 5 compared tables have a different row count (1 against the source, 0 against the dump's own count)",
         "items": [
           {
-            "table": "public.audit",
-            "expected": 300,
+            "table": "reporting.daily_totals",
+            "expected": 30,
             "actual": 0,
-            "delta": -300,
+            "delta": -30,
             "status": "fail"
           }
         ],
-        "duration_ms": 38
+        "duration_ms": 52
       },
       {
         "id": "verify.sequences",
@@ -181,7 +181,7 @@
         "unit": "sequences",
         "detail": "all 3 sequence positions match the source",
         "items": [],
-        "duration_ms": 20
+        "duration_ms": 26
       },
       {
         "id": "verify.extensions",
@@ -197,7 +197,7 @@
         ],
         "detail": "2 extensions from the source are installed",
         "items": [],
-        "duration_ms": 17
+        "duration_ms": 25
       },
       {
         "id": "verify.checksums",
@@ -208,15 +208,15 @@
         "detail": "1 of 5 tables has different data than the source",
         "items": [
           {
-            "table": "public.audit",
+            "table": "reporting.daily_totals",
             "algorithm": "sha256-copy-sorted",
-            "expected": "aad5e9856cd1de2e423f376801348c87dd92627ce4a106a82a863f7269a5099c",
+            "expected": "b3a5fb160001218b789448df1095355da453d7c80f99137b3dd18575884db467",
             "actual": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-            "rows": 300,
+            "rows": 30,
             "status": "fail"
           }
         ],
-        "duration_ms": 108
+        "duration_ms": 133
       },
       {
         "id": "verify.constraints",
@@ -226,28 +226,28 @@
         "actual": "0 invalid indexes, 0 unvalidated constraints, 0 missing",
         "detail": "every index and constraint is valid",
         "items": [],
-        "duration_ms": 61
+        "duration_ms": 75
       },
       {
         "id": "verify.completeness",
         "title": "The dump held everything the source database had",
         "status": "fail",
-        "expected": "manifest captured 2026-12-21T13:31:45Z",
+        "expected": "manifest captured 2026-12-21T19:49:44Z",
         "actual": "5 tables, 18530 rows, 3 sequences",
-        "detail": "the restored database does not match a manifest taken on sk_src at 2026-12-21T13:31:45Z, with data digests compared on 5 tables; failed: verify.rowcounts fail, verify.checksums fail",
+        "detail": "the restored database does not match a manifest taken on sk_src at 2026-12-21T19:49:44Z, with data digests compared on 5 tables; failed: verify.rowcounts fail, verify.checksums fail",
         "items": [],
         "duration_ms": 0
       }
     ]
   },
   "timing": {
-    "preflight_ms": 37,
-    "startup_ms": 108,
-    "restore_ms": 47,
-    "verify_ms": 377,
-    "cleanup_ms": 45,
-    "overhead_ms": 56,
-    "total_ms": 670,
+    "preflight_ms": 57,
+    "startup_ms": 64,
+    "restore_ms": 65,
+    "verify_ms": 494,
+    "cleanup_ms": 56,
+    "overhead_ms": 77,
+    "total_ms": 813,
     "note": "each phase is timed on its own and rounded up to the nearest millisecond, so the phases can add up to more than total_ms by up to one millisecond per phase; overhead_ms is the part of the run that belongs to none of them (sparekeydb's own start, assembly of the report)"
   },
   "artifacts": {
@@ -255,7 +255,7 @@
     "html": "docs/examples/fail-rowcount.html"
   },
   "notes": [
-    "completeness was checked against a manifest captured at 2026-12-21T13:31:45Z",
+    "completeness was checked against a manifest captured at 2026-12-21T19:49:44Z",
     "ownership and ACLs were not restored (--no-owner --no-acl); pass --preserve-owner to include them",
     "checksums compare 5 tables against the manifest's digests"
   ]

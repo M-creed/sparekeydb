@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SpareKeyDB report sk-20261221T133153Z-ebd332</title>
+<title>SpareKeyDB report sk-20261221T194951Z-49adf0</title>
 <style>
 :root{
   --bg:#07090d; --panel:#0c1017; --panel2:#0f151f;
@@ -211,9 +211,9 @@ details summary{cursor:pointer;color:var(--tx3);font-size:11.5px;margin-top:6px}
 <div class="wrap">
 
   <div class="bar">
-    <span class="brand">sparekeydb</span><span class="ver">0.1.5</span>
+    <span class="brand">sparekeydb</span><span class="ver">0.1.6</span>
     <span class="dot">/</span><span>report</span>
-    <span class="right"><span><span class="k">run</span> <span class="v">sk-20261221T133153Z-ebd332</span></span><span><span class="k">started</span> <span class="v">2026-12-21T13:31:53Z</span></span></span>
+    <span class="right"><span><span class="k">run</span> <span class="v">sk-20261221T194951Z-49adf0</span></span><span><span class="k">started</span> <span class="v">2026-12-21T19:49:51Z</span></span></span>
   </div>
 
   <div class="hero error">
@@ -249,9 +249,9 @@ details summary{cursor:pointer;color:var(--tx3);font-size:11.5px;margin-top:6px}
 
   <div class="sh"><h2>The dump</h2><span class="ln"></span></div>
   <div class="dg">
-    <div class="k">file</div><div class="v">test/fixtures/good.dump</div>
-    <div class="k">size</div><div class="v">89.2 KiB</div>
-    <div class="k">sha256</div><div class="v hash">09c16c1716b43a44e08277e9d7a09e21c716d14f427f81bed636cce8fa59a416</div>
+    <div class="k">file</div><div class="v">/tmp/ex/good.dump</div>
+    <div class="k">size</div><div class="v">89.1 KiB</div>
+    <div class="k">sha256</div><div class="v hash">cf6bbd96507636da7e51eaffe5519e01dcaaac4822c747c5899624b9f7a5dfd1</div>
     <div class="k">format</div><div class="v">custom</div>
     
     <div class="k">contents</div><div class="v"><span class="dim">not read: the drill stopped before the dump was inspected</span></div>
@@ -386,15 +386,15 @@ details summary{cursor:pointer;color:var(--tx3);font-size:11.5px;margin-top:6px}
 
   <div class="foot">
     <div class="meta">
-      <span>SpareKeyDB <span class="g">0.1.5</span></span>
-      <span>run <span class="v">sk-20261221T133153Z-ebd332</span></span>
-      <span>started 2026-12-21T13:31:53Z</span>
+      <span>SpareKeyDB <span class="g">0.1.6</span></span>
+      <span>run <span class="v">sk-20261221T194951Z-49adf0</span></span>
+      <span>started 2026-12-21T19:49:51Z</span>
       <span>restore status <span class="v">not_run</span></span>
     </div>
     <div class="cmd"><span class="p">$ </span></div>
     <div class="gen">Generated locally by SpareKeyDB. No data left this machine.</div>
   </div>
 </div>
-<script type="application/json" id="sparekeydb-report">{"schema_version":"1.1","run":{"id":"sk-20261221T133153Z-ebd332","started_at":"2026-12-21T13:31:53Z","finished_at":"2026-12-21T13:31:53Z","duration_ms":1,"result":"error","exit_code":2,"completeness":"","failure_reasons":[{"code":"environment.docker_unavailable","severity":"error","message":"the restore target could not be started","detail":"docker daemon is not reachable: exec: \"docker\": executable file not found in $PATH","check":"target.start"}]},"environment":{"tool_version":"0.1.5","go_version":"go1.26.11","os":"linux","arch":"amd64","cpus":1,"memory_bytes":2089766912},"dump":{"path":"test/fixtures/good.dump","size_bytes":91327,"sha256":"09c16c1716b43a44e08277e9d7a09e21c716d14f427f81bed636cce8fa59a416","format":"custom","compression":"","archive_version":"1.14.0","toc":null,"expected_source":"","expected":{"tables":0,"rows_by_table":null,"rows_total":0}},"target":{"engine":"","host":"","database":"","server_version":"","startup_ms":0,"kept":false},"restore":{"started_at":"","duration_ms":0,"command":null,"exit_code":-1,"status":"not_run","jobs":0,"stderr_bytes":0,"errors_total":0,"errors_ignored":0,"warnings_total":0,"errors":[]},"verification":{"started_at":"","duration_ms":0,"summary":{"pass":0,"warn":0,"fail":0,"skip":9,"total":9},"checks":[{"id":"verify.connect","title":"The restored database accepts queries","status":"skip","expected":"-","actual":"not run","detail":"the drill stopped before verification: the restore target could not be started","items":[],"duration_ms":0},{"id":"verify.version","title":"Dump version is compatible with the restore server","status":"skip","expected":"-","actual":"not run","detail":"the drill stopped before verification: the restore target could not be started","items":[],"duration_ms":0},{"id":"verify.tables","title":"Every table the dump had exists after restore","status":"skip","expected":"-","actual":"not run","detail":"the drill stopped before verification: the restore target could not be started","items":[],"duration_ms":0},{"id":"verify.rowcounts","title":"Row counts match the dump","status":"skip","expected":"-","actual":"not run","detail":"the drill stopped before verification: the restore target could not be started","items":[],"duration_ms":0},{"id":"verify.sequences","title":"Sequence positions match the dump","status":"skip","expected":"-","actual":"not run","detail":"the drill stopped before verification: the restore target could not be started","items":[],"duration_ms":0},{"id":"verify.extensions","title":"Every extension the dump had is installed","status":"skip","expected":"-","actual":"not run","detail":"the drill stopped before verification: the restore target could not be started","items":[],"duration_ms":0},{"id":"verify.checksums","title":"Table data matches the dump","status":"skip","expected":"-","actual":"not run","detail":"the drill stopped before verification: the restore target could not be started","items":[],"duration_ms":0},{"id":"verify.constraints","title":"Constraints and indexes are valid after restore","status":"skip","expected":"-","actual":"not run","detail":"the drill stopped before verification: the restore target could not be started","items":[],"duration_ms":0},{"id":"verify.completeness","title":"The dump held everything the source database had","status":"skip","expected":"-","actual":"not run","detail":"the drill stopped before verification: the restore target could not be started","items":[],"duration_ms":0}]},"timing":{"preflight_ms":0,"startup_ms":0,"restore_ms":0,"verify_ms":0,"cleanup_ms":0,"overhead_ms":1,"total_ms":1,"note":"each phase is timed on its own and rounded up to the nearest millisecond, so the phases can add up to more than total_ms by up to one millisecond per phase; overhead_ms is the part of the run that belongs to none of them (sparekeydb's own start, assembly of the report)"},"artifacts":{"json":"docs/examples/error.json","html":""},"notes":[]}</script>
+<script type="application/json" id="sparekeydb-report">{"schema_version":"1.1","run":{"id":"sk-20261221T194951Z-49adf0","started_at":"2026-12-21T19:49:51Z","finished_at":"2026-12-21T19:49:51Z","duration_ms":1,"result":"error","exit_code":2,"completeness":"unverified","failure_reasons":[{"code":"environment.docker_unavailable","severity":"error","message":"the restore target could not be started","detail":"docker daemon is not reachable: exec: \"docker\": executable file not found in $PATH","check":"target.start"}]},"environment":{"tool_version":"0.1.6","go_version":"go1.26.11","os":"linux","arch":"amd64","cpus":1,"memory_bytes":2089766912},"dump":{"path":"/tmp/ex/good.dump","size_bytes":91235,"sha256":"cf6bbd96507636da7e51eaffe5519e01dcaaac4822c747c5899624b9f7a5dfd1","format":"custom","compression":"","archive_version":"1.14.0","toc":null,"expected_source":"","expected":{"tables":0,"rows_by_table":null,"rows_total":0}},"target":{"engine":"","host":"","database":"","server_version":"","startup_ms":0,"kept":false},"restore":{"started_at":"","duration_ms":0,"command":null,"exit_code":-1,"status":"not_run","jobs":0,"stderr_bytes":0,"errors_total":0,"errors_ignored":0,"warnings_total":0,"errors":[]},"verification":{"started_at":"","duration_ms":0,"summary":{"pass":0,"warn":0,"fail":0,"skip":9,"total":9},"checks":[{"id":"verify.connect","title":"The restored database accepts queries","status":"skip","expected":"-","actual":"not run","detail":"the drill stopped before verification: the restore target could not be started","items":[],"duration_ms":0},{"id":"verify.version","title":"Dump version is compatible with the restore server","status":"skip","expected":"-","actual":"not run","detail":"the drill stopped before verification: the restore target could not be started","items":[],"duration_ms":0},{"id":"verify.tables","title":"Every table the dump had exists after restore","status":"skip","expected":"-","actual":"not run","detail":"the drill stopped before verification: the restore target could not be started","items":[],"duration_ms":0},{"id":"verify.rowcounts","title":"Row counts match the dump","status":"skip","expected":"-","actual":"not run","detail":"the drill stopped before verification: the restore target could not be started","items":[],"duration_ms":0},{"id":"verify.sequences","title":"Sequence positions match the dump","status":"skip","expected":"-","actual":"not run","detail":"the drill stopped before verification: the restore target could not be started","items":[],"duration_ms":0},{"id":"verify.extensions","title":"Every extension the dump had is installed","status":"skip","expected":"-","actual":"not run","detail":"the drill stopped before verification: the restore target could not be started","items":[],"duration_ms":0},{"id":"verify.checksums","title":"Table data matches the dump","status":"skip","expected":"-","actual":"not run","detail":"the drill stopped before verification: the restore target could not be started","items":[],"duration_ms":0},{"id":"verify.constraints","title":"Constraints and indexes are valid after restore","status":"skip","expected":"-","actual":"not run","detail":"the drill stopped before verification: the restore target could not be started","items":[],"duration_ms":0},{"id":"verify.completeness","title":"The dump held everything the source database had","status":"skip","expected":"-","actual":"not run","detail":"the drill stopped before verification: the restore target could not be started","items":[],"duration_ms":0}]},"timing":{"preflight_ms":0,"startup_ms":0,"restore_ms":0,"verify_ms":0,"cleanup_ms":0,"overhead_ms":1,"total_ms":1,"note":"each phase is timed on its own and rounded up to the nearest millisecond, so the phases can add up to more than total_ms by up to one millisecond per phase; overhead_ms is the part of the run that belongs to none of them (sparekeydb's own start, assembly of the report)"},"artifacts":{"json":"docs/examples/error.json","html":""},"notes":[]}</script>
 </body>
 </html>
