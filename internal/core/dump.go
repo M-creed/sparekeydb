@@ -357,6 +357,10 @@ type StreamStats struct {
 	CopyBlocks      int
 	Owners          []string
 	Truncated       bool
+	// Unclosed is set when the stream ended inside a string, an identifier or a
+	// dollar-quoted body. Counts and names gathered before that point are
+	// partial, so nothing may report them as the dump's contents.
+	Unclosed string
 }
 
 // ParseSQLStream walks plain SQL as produced by pg_dump or by `pg_restore -f -`
@@ -519,6 +523,17 @@ func ParseSQLStream(r io.Reader, opts StreamOpts) (*StreamStats, error) {
 				finishCopy(false)
 			}
 			if err == io.EOF {
+				// A stream that ends with a quote or a body still open was not
+				// read to the end of a statement: everything counted from it is
+				// partial, and the caller has to know that rather than publish it.
+				switch {
+				case scan.tag != "":
+					st.Unclosed = "a dollar-quoted body (" + scan.tag + ") is still open at the end of the file"
+				case scan.single:
+					st.Unclosed = "a string literal is still open at the end of the file"
+				case scan.double:
+					st.Unclosed = "a quoted identifier is still open at the end of the file"
+				}
 				return st, nil
 			}
 			return st, err
@@ -734,6 +749,7 @@ func firstIdent(rest string) string {
 type scanner struct {
 	tag    string // the open dollar-quote tag, "" when none is open
 	single bool   // inside a '...' string
+	escape bool   // that string is E'...', where a backslash escapes
 	double bool   // inside a "..." identifier
 }
 
@@ -744,17 +760,27 @@ func (s *scanner) advance(line string) {
 	for i := 0; i < len(line); i++ {
 		switch {
 		case s.tag != "":
+			// A body can talk about dollar quoting in its own comments. A tag
+			// after -- on a line is text, not the end of the body.
+			if line[i] == '-' && i+1 < len(line) && line[i+1] == '-' {
+				return
+			}
 			if strings.HasPrefix(line[i:], s.tag) {
 				i += len(s.tag) - 1
 				s.tag = ""
 			}
 		case s.single:
+			if s.escape && line[i] == '\\' {
+				i++ // the next character is escaped, whatever it is
+				continue
+			}
 			if line[i] == '\'' {
 				if i+1 < len(line) && line[i+1] == '\'' {
 					i++
 					continue
 				}
 				s.single = false
+				s.escape = false
 			}
 		case s.double:
 			if line[i] == '"' {
@@ -770,6 +796,10 @@ func (s *scanner) advance(line string) {
 				return // a line comment runs to the end of the line
 			case line[i] == '\'':
 				s.single = true
+				// E'...' is an escape string: a backslash escapes the next
+				// character, so ' does not close it.
+				s.escape = i > 0 && (line[i-1] == 'E' || line[i-1] == 'e') &&
+					(i == 1 || !isIdentChar(line[i-2]))
 			case line[i] == '"':
 				s.double = true
 			case line[i] == '$':
@@ -792,13 +822,22 @@ func dollarTagAt(line string, i int) (string, bool) {
 	for j := i + 1; j < len(line); j++ {
 		if line[j] == '$' {
 			tag := line[i : j+1]
-			for _, r := range tag[1 : len(tag)-1] {
-				if !(r == '_' || r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9') {
-					return "", false
+			body := tag[1 : len(tag)-1]
+			for k, r := range body {
+				ok := r == '_' || r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z'
+				if k > 0 {
+					ok = ok || r >= '0' && r <= '9'
+				}
+				if !ok {
+					return "", false // $1$ is a parameter placeholder, not a tag
 				}
 			}
 			return tag, true
 		}
 	}
 	return "", false
+}
+
+func isIdentChar(b byte) bool {
+	return b == '_' || b >= 'a' && b <= 'z' || b >= 'A' && b <= 'Z' || b >= '0' && b <= '9'
 }

@@ -40,18 +40,19 @@ type Options struct {
 const ToolVersion = "0.1.4"
 
 type drill struct {
-	preflightMS int64
-	cleanupMS   int64
-	rep         *Report
-	opts        Options
-	logf        func(string, ...any)
-	eng         Engine
-	dump        *DumpInfo
-	stats       *StreamStats
-	toc         *TOCHeader
-	tocErr      error
-	manifest    *Manifest
-	ignores     []*regexp.Regexp
+	preflightMS    int64
+	cleanupMS      int64
+	rep            *Report
+	opts           Options
+	logf           func(string, ...any)
+	eng            Engine
+	dump           *DumpInfo
+	stats          *StreamStats
+	toc            *TOCHeader
+	tocErr         error
+	dumpUnreliable string
+	manifest       *Manifest
+	ignores        []*regexp.Regexp
 }
 
 // Run performs one drill and always returns a report, even when it stops early.
@@ -233,6 +234,13 @@ func (d *drill) execute(ctx context.Context) {
 		}
 	}
 	d.stats = stats
+	if stats.Unclosed != "" {
+		// The text ended inside a quote or a body. What was counted before that
+		// point is half a dump, so it is reported as unreadable rather than
+		// published as the dump's contents.
+		d.dumpUnreliable = stats.Unclosed
+		rep.Notes = append(rep.Notes, "the dump could not be read reliably: "+stats.Unclosed+"; its counts and names are partial, so the checks that use them did not run")
+	}
 	if serr != nil {
 		msg := serr.Error()
 		lower := strings.ToLower(msg)
@@ -516,6 +524,7 @@ func (d *drill) execute(ctx context.Context) {
 		Eng:               d.eng,
 		Dump:              di,
 		DumpObjects:       d.dumpObjects(stats),
+		DumpUnreliable:    d.dumpUnreliable,
 		Exp:               exp,
 		ChecksumTables:    checksumTables,
 		ChecksumRequested: d.opts.ChecksumTables,

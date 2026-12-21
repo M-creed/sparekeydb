@@ -169,3 +169,53 @@ COPY public."it's" (id) FROM stdin;
 		t.Fatalf("RowsByTable = %v, want one table", st.RowsByTable)
 	}
 }
+
+// A body that mentions its own tag in a comment does not close there.
+func TestBodyCommentMentioningItsTagDoesNotClose(t *testing.T) {
+	st := parseNames(t, `CREATE FUNCTION public.f() RETURNS void LANGUAGE plpgsql AS $$
+BEGIN
+    -- we quote with $$ in this project
+    EXECUTE format('CREATE INDEX fake_idx ON public.t (a)');
+END
+$$;
+CREATE INDEX idx_t ON public.t (a);
+`)
+	if len(st.IndexNames) != 1 || st.IndexNames[0] != "idx_t" {
+		t.Fatalf("IndexNames = %v, want [idx_t]", st.IndexNames)
+	}
+}
+
+// E'...' is an escape string: \' does not close it, so the statement after it
+// is still read.
+func TestEscapeStringLiteralDoesNotCloseAtBackslashQuote(t *testing.T) {
+	st := parseNames(t, `COMMENT ON TABLE public.t IS E'it\'s fine';
+CREATE INDEX idx_t ON public.t (a);
+`)
+	if len(st.IndexNames) != 1 || st.IndexNames[0] != "idx_t" {
+		t.Fatalf("IndexNames = %v, want [idx_t]", st.IndexNames)
+	}
+}
+
+// $1$ is a parameter placeholder, not a dollar-quote tag.
+func TestPositionalParameterIsNotADollarTag(t *testing.T) {
+	st := parseNames(t, `SELECT $1$2;
+CREATE INDEX idx_t ON public.t (a);
+`)
+	if len(st.IndexNames) != 1 || st.IndexNames[0] != "idx_t" {
+		t.Fatalf("IndexNames = %v, want [idx_t]", st.IndexNames)
+	}
+}
+
+// A stream cut mid-string leaves a state open, and the parser says so instead of
+// reporting the counts it happened to gather as the dump's contents.
+func TestTruncatedStreamIsReportedAsUnclosed(t *testing.T) {
+	st := parseNames(t, `CREATE TABLE public.t (id integer);
+COPY public.t (id) FROM stdin;
+1
+\.
+COMMENT ON TABLE public.t IS 'cut off here
+`)
+	if st.Unclosed == "" {
+		t.Fatal("a stream cut inside a string was not reported as unclosed")
+	}
+}

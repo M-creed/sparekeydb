@@ -38,12 +38,17 @@ type Checker struct {
 	DumpRows map[string]int64
 	// DumpObjects is what the dump's own statements say it holds, used when
 	// there is no archive listing: a plain SQL dump has no listing to read.
-	DumpObjects   *TOCHeader
-	ChecksumSkip  map[string]string
-	CrossVersion  bool
-	SkipChecksums bool
-	TOC           *TOCHeader
-	Manifest      *Manifest
+	DumpObjects *TOCHeader
+	// DumpUnreliable is set when the dump's own text could not be read to the
+	// end of a statement. Anything derived from it is partial, so the checks
+	// that use it say they could not run instead of comparing against half a
+	// dump.
+	DumpUnreliable string
+	ChecksumSkip   map[string]string
+	CrossVersion   bool
+	SkipChecksums  bool
+	TOC            *TOCHeader
+	Manifest       *Manifest
 }
 
 const qTables = `SELECT n.nspname||'.'||c.relname FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace ` +
@@ -403,8 +408,24 @@ func (c *Checker) checkVersion(ctx context.Context) (Check, []Reason) {
 	return ch, nil
 }
 
+// dumpUnreliable reports the check as one that could not run when the dump was
+// not read reliably. Partial counts are never published as if they were the
+// dump's contents.
+func (c *Checker) dumpUnreliable(ch Check) (Check, bool) {
+	if c.DumpUnreliable == "" {
+		return ch, false
+	}
+	ch.Status = StatusSkip
+	ch.FailedToRun = true
+	ch.Detail = "the dump could not be read reliably: " + c.DumpUnreliable
+	return ch, true
+}
+
 func (c *Checker) checkTables(ctx context.Context) (Check, []Reason) {
 	ch := newCheck("verify.tables", "Every table "+c.ref()+" had exists after restore")
+	if ch, done := c.dumpUnreliable(ch); done {
+		return ch, nil
+	}
 	t0 := time.Now()
 	out, err := c.Eng.Query(ctx, qTables)
 	ch.DurationMS = time.Since(t0).Milliseconds()
@@ -485,6 +506,9 @@ func (c *Checker) checkRowCounts(ctx context.Context) (Check, []Reason) {
 
 func (c *Checker) checkRowCountsInner(ctx context.Context) (Check, []Reason) {
 	ch := newCheck("verify.rowcounts", "Row counts match "+c.ref())
+	if ch, done := c.dumpUnreliable(ch); done {
+		return ch, nil
+	}
 	ch.Expected = int64(0)
 	ch.Actual = int64(0)
 	ch.Unit = "rows"
@@ -1001,6 +1025,9 @@ func (c *Checker) checkConstraints(ctx context.Context) (Check, []Reason) {
 
 func (c *Checker) checkConstraintsInner(ctx context.Context) (Check, []Reason) {
 	ch := newCheck("verify.constraints", "Constraints and indexes are valid after restore")
+	if ch, done := c.dumpUnreliable(ch); done {
+		return ch, nil
+	}
 
 	out, err := c.Eng.Query(ctx, qConstraints)
 	if err != nil {
