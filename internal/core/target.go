@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"io"
 	"net/url"
@@ -27,6 +28,11 @@ type RestoreOutcome struct {
 // Engine is one place a restore can land: a throwaway Docker container, or an
 // existing server given by DSN. Everything above this interface is the same
 // drill, whichever it is.
+// ErrCreateDatabase marks a target that answered and refused to create the
+// scratch database. A wrapper can reword the message without the drill losing
+// the difference between a refusal and a timeout.
+var ErrCreateDatabase = errors.New("could not create the scratch database")
+
 type Engine interface {
 	Kind() string
 	Start(ctx context.Context) error
@@ -194,7 +200,7 @@ func (d *DockerEngine) Start(ctx context.Context) error {
 	d.info.StartupMS = time.Since(start).Milliseconds()
 
 	if _, err := d.queryDB(ctx, "postgres", `CREATE DATABASE "`+d.Database+`"`); err != nil {
-		return fmt.Errorf("could not create the scratch database: %w", err)
+		return fmt.Errorf("%w: %v", ErrCreateDatabase, err)
 	}
 	return nil
 }
@@ -446,7 +452,7 @@ func (l *LocalEngine) Start(ctx context.Context) error {
 		return fmt.Errorf("cannot connect to %s: %w", redactDSN(l.AdminDSN), err)
 	}
 	if _, err := l.queryDSN(ctx, l.AdminDSN, `CREATE DATABASE "`+l.Database+`"`); err != nil {
-		return fmt.Errorf("could not create the scratch database: %w", err)
+		return fmt.Errorf("%w: %v", ErrCreateDatabase, err)
 	}
 	u, _ := url.Parse(l.AdminDSN)
 	host := u.Hostname()
