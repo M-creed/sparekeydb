@@ -274,4 +274,7 @@ func TestRedactDSN(t *testing.T) {
 			t.Errorf("redactDSN(%q) = %q, want %q", tc.in, got, tc.want)
 		}
 	}
-		}
+}
+
+// The end of this file is deliberately a comment: the GitHub editor
+// re-indents the last line of a pasted file, and a comment survives that.
