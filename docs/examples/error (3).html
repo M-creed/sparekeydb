@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SpareKeyDB report sk-20261221T194951Z-49adf0</title>
+<style>
+:root{
+  --bg:#07090d; --panel:#0c1017; --panel2:#0f151f;
+  --line:#1a2230; --line2:#141c28; --line3:#26313f;
+  --tx:#e9eef6; --tx2:#97a5b7; --tx3:#67768a; --tx4:#4f5f72;
+  --green:#3fb950; --green2:#2ea043; --greenbg:#04150a; --greenline:#1d4a2b;
+  --red:#f85149; --redbg:#170a0b; --redline:#4a1d1f;
+  --amber:#d29922; --amberbg:#1a1408; --amberline:#4a3a12;
+  --blue:#58a6ff; --bluebg:#08131f; --blueline:#1b3a56;
+  --mono:ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'Liberation Mono',monospace;
+  --sans:system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;
+}
+*{box-sizing:border-box}
+html{background:var(--bg)}
+body{margin:0;background:var(--bg);color:var(--tx);font-family:var(--sans);font-size:15px;line-height:1.6;
+     -webkit-font-smoothing:antialiased}
+.wrap{max-width:1120px;margin:0 auto;padding:0 24px 52px}
+
+ 
+.bar{display:flex;align-items:baseline;gap:12px;padding:18px 0 16px;border-bottom:1px solid var(--line);
+     font-family:var(--mono);font-size:12px;color:var(--tx3)}
+.bar .brand{color:var(--tx);font-size:13px;font-weight:700;letter-spacing:.01em}
+.bar .ver{color:var(--green)}
+.bar .dot{color:var(--line3)}
+.bar .right{margin-left:auto;display:flex;gap:10px;align-items:baseline}
+.bar .right .k{color:var(--tx4)}
+.bar .right .v{color:var(--tx2)}
+
+ 
+.hero{display:grid;grid-template-columns:auto minmax(0,1fr);gap:26px;align-items:center;
+      margin-top:26px;padding:24px 26px;background:var(--greenbg);border:1px solid var(--greenline);border-radius:6px}
+.hero.fail{background:var(--redbg);border-color:var(--redline)}
+.hero.error{background:var(--amberbg);border-color:var(--amberline)}
+.hero.unverified{background:var(--bluebg);border-color:var(--blueline)}
+.vcol{display:flex;flex-direction:column;gap:6px;padding-right:26px;border-right:1px solid #12341f}
+.hero.fail .vcol{border-right-color:#3a1416}
+.hero.error .vcol{border-right-color:#3a2c10}
+.hero.unverified .vcol{border-right-color:#15304a}
+.vbig{font-family:var(--mono);font-size:33px;font-weight:700;color:var(--green);letter-spacing:.08em;line-height:1}
+.hero.fail .vbig{color:var(--red)}
+.hero.error .vbig{color:var(--amber)}
+.hero.unverified .vbig{color:var(--blue)}
+.vmeta{font-family:var(--mono);font-size:11px;color:#5f8f6d;letter-spacing:.04em;white-space:nowrap}
+.hero.fail .vmeta{color:#a86a6a}
+.hero.error .vmeta{color:#a88a4f}
+.hero.unverified .vmeta{color:#5f86a8}
+h1{font-size:19.5px;font-weight:600;margin:0;letter-spacing:-.011em;line-height:1.4;color:var(--tx)}
+.vsub{margin:7px 0 0;font-size:13.5px;color:#9fb2a8;line-height:1.55}
+.hero.fail .vsub{color:#c9a9a9}
+.hero.error .vsub{color:#c9b78f}
+.hero.unverified .vsub{color:#a2b4c6}
+
+ 
+.stats{display:grid;grid-template-columns:repeat(3,1fr);margin-top:16px;
+       border:1px solid var(--line);border-radius:6px;background:var(--panel);overflow:hidden}
+.stat{padding:15px 18px 16px;border-right:1px solid var(--line)}
+.stat:last-child{border-right:none}
+.stat .l{font-family:var(--mono);font-size:10px;letter-spacing:.16em;color:var(--tx3)}
+.stat .n{display:flex;align-items:baseline;gap:4px;font-family:var(--mono);font-size:27px;font-weight:500;color:var(--tx);margin-top:5px;letter-spacing:-.015em;line-height:1.1}
+.stat .n em{font-style:normal;font-size:14px;color:var(--tx2);letter-spacing:0}
+.stat.pri .n{color:var(--green)}
+.stat .d{font-size:11.5px;color:var(--tx3);margin-top:3px;line-height:1.4}
+
+ 
+.sh{display:flex;align-items:baseline;gap:12px;margin:32px 0 12px}
+.sh h2{font-family:var(--mono);font-size:11px;font-weight:700;letter-spacing:.2em;color:var(--tx2);margin:0;text-transform:uppercase}
+.sh .n{font-family:var(--mono);font-size:11px;color:var(--tx4)}
+.sh .ln{flex:1;height:1px;background:var(--line)}
+
+ 
+.dg{display:grid;grid-template-columns:196px minmax(0,1fr);
+    border:1px solid var(--line);border-radius:6px;background:var(--panel);overflow:hidden}
+.dg .k{padding:10px 16px;color:var(--tx3);font-size:12.5px;border-top:1px solid var(--line2)}
+.dg .v{padding:10px 16px;font-family:var(--mono);font-size:12.5px;color:#cfdbe8;border-top:1px solid var(--line2);word-break:break-word}
+.dg .k:nth-child(1),.dg .k:nth-child(2){border-top:none}
+.dg .v .dim{color:var(--tx4)}
+.dg .v .sep{color:var(--tx4);padding:0 2px}
+.dg .v.hash{word-break:break-all}
+.dg .k.tot,.dg .v.tot{color:var(--tx);border-top:1px solid var(--line3);font-weight:600}
+.dg .v .hint{color:var(--tx4);font-family:var(--sans);font-size:11.5px;margin-left:8px}
+.dg.timing{grid-template-columns:196px minmax(0,1fr)}
+
+ 
+.why{display:grid;gap:10px}
+.reason{border:1px solid var(--line);border-left:3px solid var(--amber);border-radius:4px;padding:12px 16px;background:var(--panel)}
+.reason.fail{border-left-color:var(--red)}
+.reason .code{font-family:var(--mono);font-size:11px;color:var(--tx3);letter-spacing:.04em}
+.reason .msg{font-weight:600;margin:3px 0 0;font-size:13.5px}
+.reason .detail{font-size:12.5px;color:var(--tx2);white-space:pre-wrap;margin-top:2px}
+
+ 
+.tbl{border:1px solid var(--line);border-radius:6px;background:var(--panel);overflow:hidden}
+table{width:100%;border-collapse:collapse}
+thead th{font-family:var(--mono);font-size:10px;letter-spacing:.16em;color:var(--tx3);text-align:left;
+         font-weight:400;padding:11px 16px;background:var(--panel2);border-bottom:1px solid var(--line);white-space:nowrap}
+thead th.t{text-align:right}
+tbody td{padding:13px 14px;border-top:1px solid var(--line2);vertical-align:top}
+tbody tr:first-child td{border-top:none}
+td.stw{width:100px}
+td.exw{width:252px}
+td.acw{width:252px}
+td.tmw{width:74px}
+.tag{display:inline-block;font-family:var(--mono);font-size:10px;font-weight:700;letter-spacing:.13em;
+     padding:3px 7px 3px 8px;border-radius:3px;border:1px solid}
+.tag.p{color:var(--green);border-color:var(--greenline);background:var(--greenbg)}
+.tag.w{color:var(--amber);border-color:var(--amberline);background:var(--amberbg)}
+.tag.f{color:var(--red);border-color:var(--redline);background:var(--redbg)}
+.tag.s{color:var(--tx3);border-color:var(--line3);background:var(--panel2)}
+.ck{font-size:13.5px;color:var(--tx);line-height:1.45}
+.ck .r{font-size:12px;color:#8b98a9;margin-top:3px;line-height:1.5}
+td.ex,td.ac{font-family:var(--mono);font-size:11px;color:#a9b8c9;line-height:1.6;overflow-wrap:anywhere}
+td.ac{color:#cfdbe8}
+.nw{white-space:nowrap}
+td.tm{font-family:var(--mono);font-size:11.5px;color:var(--tx2);text-align:right;white-space:nowrap}
+tr.warn td:first-child{box-shadow:inset 2px 0 0 var(--amber)}
+tr.fail td:first-child{box-shadow:inset 2px 0 0 var(--red)}
+details summary{cursor:pointer;color:var(--tx3);font-size:11.5px;margin-top:6px}
+.inner{margin-top:8px;border:1px solid var(--line);border-radius:4px;overflow:hidden}
+.inner table{font-size:11.5px}
+.inner thead th{padding:6px 10px;font-size:9px}
+.inner tbody td{padding:6px 10px;border-top:1px solid var(--line2);font-family:var(--mono);color:#a9b8c9;overflow-wrap:anywhere}
+.err-ignored{opacity:.55}
+
+ 
+.notes{margin:0;padding:0;list-style:none}
+.notes li{display:grid;grid-template-columns:14px minmax(0,1fr);gap:10px;padding:3px 0;
+          font-size:12.5px;color:var(--tx2);line-height:1.55}
+.notes li b{font-family:var(--mono);font-weight:400;color:var(--tx4)}
+.notes code{font-family:var(--mono);font-size:11.5px;color:#a9b8c9;background:#0f151f;border:1px solid var(--line2);
+            border-radius:3px;padding:1px 4px}
+
+ 
+.foot{margin-top:34px;border-top:1px solid var(--line);padding-top:16px}
+.meta{font-family:var(--mono);font-size:11.5px;color:var(--tx3);display:flex;flex-wrap:wrap;gap:4px 14px}
+.meta .v{color:var(--tx2)}
+.meta .g{color:var(--green2)}
+.cmd{margin-top:12px;background:var(--panel2);border:1px solid var(--line);border-radius:4px;
+     padding:11px 14px;font-family:var(--mono);font-size:11.5px;line-height:1.7;color:#cfdbe8;
+     white-space:pre-wrap;overflow-wrap:normal;word-break:normal;hyphens:none}
+.cmd .p{color:var(--green);user-select:none}
+.gen{margin-top:13px;font-size:11.5px;color:var(--tx4)}
+
+@media (max-width:760px){
+  .wrap{padding:0 16px 40px}
+  .bar{padding:15px 0 13px;font-size:10.5px;flex-wrap:wrap;gap:3px 10px}
+  .bar .brand{font-size:11.5px}
+  .bar .right{margin-left:0;width:100%;font-size:10px}
+  .hero{grid-template-columns:1fr;gap:14px;padding:18px 16px;margin-top:18px}
+  .vcol{flex-direction:row;align-items:baseline;gap:10px;padding:0 0 12px;border-right:none;border-bottom:1px solid #12341f}
+  .vbig{font-size:26px}
+  .vmeta{font-size:10px;white-space:normal}
+  h1{font-size:15.5px;line-height:1.4}
+  .vsub{font-size:12px;margin-top:5px}
+  .stats{grid-template-columns:1fr;margin-top:12px}
+  .stat{display:grid;grid-template-columns:auto 1fr;grid-template-areas:"l n" "l d";column-gap:14px;
+        align-items:baseline;padding:12px 14px;border-right:none;border-top:1px solid var(--line)}
+  .stat:first-child{border-top:none}
+  .stat .l{grid-area:l;font-size:9.5px;letter-spacing:.13em;padding-top:3px}
+  .stat .n{grid-area:n;font-size:21px;margin:0}
+  .stat .d{grid-area:d;font-size:10.5px;margin:0}
+  .sh{margin:24px 0 10px}
+  .dg{grid-template-columns:1fr}
+  .dg .k{padding:9px 13px 0;border-top:1px solid var(--line2);font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--tx4)}
+  .dg .v{padding:1px 13px 9px;font-size:11px;border-top:none}
+  .dg .k:nth-child(1){border-top:none}
+  .dg .v .hint{display:block;margin-left:0}
+  .tbl{border-radius:5px}
+  table,tbody,tr,td{display:block;width:auto}
+  thead{display:none}
+  tbody tr{padding:13px 13px 14px;border-top:1px solid var(--line2);position:relative;
+        display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:12px}
+  tbody tr:first-child{border-top:none}
+  tr.warn{box-shadow:inset 2px 0 0 var(--amber)}
+  tr.fail{box-shadow:inset 2px 0 0 var(--red)}
+  tbody td{border:none;padding:0;width:auto}
+  td.stw{grid-column:1 / -1;padding-right:80px;margin-bottom:5px}
+  td.ck{grid-column:1 / -1}
+  td.tm{position:absolute;top:13px;right:13px;font-size:11px}
+  td.exw,td.acw{width:auto;min-width:0;margin-top:7px;font-size:10.5px;line-height:1.5;overflow-wrap:anywhere}
+  td.exw::before,td.acw::before{display:block;font-family:var(--mono);font-size:9px;letter-spacing:.14em;
+        color:var(--tx4);margin-bottom:1px}
+  td.exw::before{content:"EXPECTED"}
+  td.acw::before{content:"ACTUAL"}
+  .ck{font-size:13px}
+  .ck .r{font-size:11.5px}
+  .notes li{font-size:11.5px}
+  .cmd{font-size:10.5px;padding:10px 11px;line-height:1.65}
+  .meta{font-size:10.5px;gap:3px 10px}
+}
+
+@media print{
+  body{background:#fff;color:#111}
+  .hero,.stats,.dg,.tbl,.reason{border-color:#999;background:#fff}
+  .hero *,.stats *,.dg *,.tbl *{color:#111 !important}
+  .vbig{color:#111 !important}
+  .tag{border-color:#666}
+  .dg,.tbl,.reason,.hero,.stats{break-inside:avoid}
+  details{display:block}
+  details summary{display:none}
+  .cmd{background:#f4f4f4;border-color:#bbb;white-space:pre-wrap}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="bar">
+    <span class="brand">sparekeydb</span><span class="ver">0.1.6</span>
+    <span class="dot">/</span><span>report</span>
+    <span class="right"><span><span class="k">run</span> <span class="v">sk-20261221T194951Z-49adf0</span></span><span><span class="k">started</span> <span class="v">2026-12-21T19:49:51Z</span></span></span>
+  </div>
+
+  <div class="hero error">
+    <div class="vcol">
+      <div class="vbig">COULD NOT RUN</div>
+      <div class="vmeta">9 checks · 0 pass · 9 skipped</div>
+    </div>
+    <div>
+      <h1>the restore target could not be started</h1>
+      <p class="vsub">the drill stopped before the restore finished, so nothing was verified</p>
+      
+    </div>
+  </div>
+
+  <div class="stats">
+    <div class="stat pri"><div class="l">RESTORE</div><div class="n">0<em>ms</em></div><div class="d">pg_restore, on its own</div></div>
+    <div class="stat"><div class="l">VERIFICATION</div><div class="n">0<em>ms</em></div><div class="d">all checks, after the restore</div></div>
+    <div class="stat"><div class="l">TOTAL</div><div class="n">1<em>ms</em></div><div class="d">every phase below, added up</div></div>
+  </div>
+
+  
+  <div class="sh"><h2>Why</h2><span class="ln"></span></div>
+  <div class="why">
+    
+    <div class="reason fail">
+      <div class="code">environment.docker_unavailable &middot; target.start</div>
+      <div class="msg">the restore target could not be started</div>
+      <div class="detail">docker daemon is not reachable: exec: &#34;docker&#34;: executable file not found in $PATH</div>
+    </div>
+    
+  </div>
+  
+
+  <div class="sh"><h2>The dump</h2><span class="ln"></span></div>
+  <div class="dg">
+    <div class="k">file</div><div class="v">/tmp/ex/good.dump</div>
+    <div class="k">size</div><div class="v">89.1 KiB</div>
+    <div class="k">sha256</div><div class="v hash">cf6bbd96507636da7e51eaffe5519e01dcaaac4822c747c5899624b9f7a5dfd1</div>
+    <div class="k">format</div><div class="v">custom</div>
+    
+    <div class="k">contents</div><div class="v"><span class="dim">not read: the drill stopped before the dump was inspected</span></div>
+    
+    <div class="k">compared against</div><div class="v"><span class="dim">not compared: the drill stopped before verification</span></div>
+    <div class="k">should land</div><div class="v">not known: the drill stopped before the dump was inspected</div>
+    <div class="k">restored into</div><div class="v">not started</div>
+  </div>
+
+  <div class="sh"><h2>Time</h2><span class="ln"></span></div>
+  <div class="dg timing">
+    
+    <div class="k">read the dump</div><div class="v">0 ms<span class="hint">hash, archive header, contents</span></div>
+    
+    <div class="k">start the target</div><div class="v">0 ms<span class="hint">not started</span></div>
+    
+    <div class="k">restore</div><div class="v">0 ms<span class="hint">pg_restore, on its own</span></div>
+    
+    <div class="k">verification</div><div class="v">0 ms<span class="hint">9 checks</span></div>
+    
+    <div class="k">remove the target</div><div class="v">0 ms<span class="hint">container or scratch database</span></div>
+    
+    <div class="k">sparekeydb itself</div><div class="v">1 ms<span class="hint">process start, report assembly</span></div>
+    
+    <div class="k tot">total</div><div class="v tot">1 ms<span class="hint">wall clock of the whole run</span></div>
+    
+  </div>
+
+  <div class="sh"><h2>Checks</h2><span class="n">9</span><span class="ln"></span></div>
+  <div class="tbl">
+    <table>
+      <thead><tr><th class="stw">Status</th><th>Check</th><th class="exw">Expected</th><th class="acw">Actual</th><th class="tmw t">Time</th></tr></thead>
+      <tbody>
+      
+        <tr class="">
+          <td class="stw"><span class="tag s">SKIP</span></td>
+          <td class="ck">The restored database accepts queries<div class="r">the drill stopped before verification: the restore target could not be started</div>
+            
+          </td>
+          <td class="ex exw">-</td>
+          <td class="ac acw">not run</td>
+          <td class="tm tmw">0 ms</td>
+        </tr>
+      
+        <tr class="">
+          <td class="stw"><span class="tag s">SKIP</span></td>
+          <td class="ck">Dump version is compatible with the restore server<div class="r">the drill stopped before verification: the restore target could not be started</div>
+            
+          </td>
+          <td class="ex exw">-</td>
+          <td class="ac acw">not run</td>
+          <td class="tm tmw">0 ms</td>
+        </tr>
+      
+        <tr class="">
+          <td class="stw"><span class="tag s">SKIP</span></td>
+          <td class="ck">Every table the dump had exists after restore<div class="r">the drill stopped before verification: the restore target could not be started</div>
+            
+          </td>
+          <td class="ex exw">-</td>
+          <td class="ac acw">not run</td>
+          <td class="tm tmw">0 ms</td>
+        </tr>
+      
+        <tr class="">
+          <td class="stw"><span class="tag s">SKIP</span></td>
+          <td class="ck">Row counts match the dump<div class="r">the drill stopped before verification: the restore target could not be started</div>
+            
+          </td>
+          <td class="ex exw">-</td>
+          <td class="ac acw">not run</td>
+          <td class="tm tmw">0 ms</td>
+        </tr>
+      
+        <tr class="">
+          <td class="stw"><span class="tag s">SKIP</span></td>
+          <td class="ck">Sequence positions match the dump<div class="r">the drill stopped before verification: the restore target could not be started</div>
+            
+          </td>
+          <td class="ex exw">-</td>
+          <td class="ac acw">not run</td>
+          <td class="tm tmw">0 ms</td>
+        </tr>
+      
+        <tr class="">
+          <td class="stw"><span class="tag s">SKIP</span></td>
+          <td class="ck">Every extension the dump had is installed<div class="r">the drill stopped before verification: the restore target could not be started</div>
+            
+          </td>
+          <td class="ex exw">-</td>
+          <td class="ac acw">not run</td>
+          <td class="tm tmw">0 ms</td>
+        </tr>
+      
+        <tr class="">
+          <td class="stw"><span class="tag s">SKIP</span></td>
+          <td class="ck">Table data matches the dump<div class="r">the drill stopped before verification: the restore target could not be started</div>
+            
+          </td>
+          <td class="ex exw">-</td>
+          <td class="ac acw">not run</td>
+          <td class="tm tmw">0 ms</td>
+        </tr>
+      
+        <tr class="">
+          <td class="stw"><span class="tag s">SKIP</span></td>
+          <td class="ck">Constraints and indexes are valid after restore<div class="r">the drill stopped before verification: the restore target could not be started</div>
+            
+          </td>
+          <td class="ex exw">-</td>
+          <td class="ac acw">not run</td>
+          <td class="tm tmw">0 ms</td>
+        </tr>
+      
+        <tr class="">
+          <td class="stw"><span class="tag s">SKIP</span></td>
+          <td class="ck">The dump held everything the source database had<div class="r">the drill stopped before verification: the restore target could not be started</div>
+            
+          </td>
+          <td class="ex exw">-</td>
+          <td class="ac acw">not run</td>
+          <td class="tm tmw">0 ms</td>
+        </tr>
+      
+      </tbody>
+    </table>
+  </div>
+
+  
+
+  
+
+  <div class="foot">
+    <div class="meta">
+      <span>SpareKeyDB <span class="g">0.1.6</span></span>
+      <span>run <span class="v">sk-20261221T194951Z-49adf0</span></span>
+      <span>started 2026-12-21T19:49:51Z</span>
+      <span>restore status <span class="v">not_run</span></span>
+    </div>
+    <div class="cmd"><span class="p">$ </span></div>
+    <div class="gen">Generated locally by SpareKeyDB. No data left this machine.</div>
+  </div>
+</div>
+<script type="application/json" id="sparekeydb-report">{"schema_version":"1.1","run":{"id":"sk-20261221T194951Z-49adf0","started_at":"2026-12-21T19:49:51Z","finished_at":"2026-12-21T19:49:51Z","duration_ms":1,"result":"error","exit_code":2,"completeness":"unverified","failure_reasons":[{"code":"environment.docker_unavailable","severity":"error","message":"the restore target could not be started","detail":"docker daemon is not reachable: exec: \"docker\": executable file not found in $PATH","check":"target.start"}]},"environment":{"tool_version":"0.1.6","go_version":"go1.26.11","os":"linux","arch":"amd64","cpus":1,"memory_bytes":2089766912},"dump":{"path":"/tmp/ex/good.dump","size_bytes":91235,"sha256":"cf6bbd96507636da7e51eaffe5519e01dcaaac4822c747c5899624b9f7a5dfd1","format":"custom","compression":"","archive_version":"1.14.0","toc":null,"expected_source":"","expected":{"tables":0,"rows_by_table":null,"rows_total":0}},"target":{"engine":"","host":"","database":"","server_version":"","startup_ms":0,"kept":false},"restore":{"started_at":"","duration_ms":0,"command":null,"exit_code":-1,"status":"not_run","jobs":0,"stderr_bytes":0,"errors_total":0,"errors_ignored":0,"warnings_total":0,"errors":[]},"verification":{"started_at":"","duration_ms":0,"summary":{"pass":0,"warn":0,"fail":0,"skip":9,"total":9},"checks":[{"id":"verify.connect","title":"The restored database accepts queries","status":"skip","expected":"-","actual":"not run","detail":"the drill stopped before verification: the restore target could not be started","items":[],"duration_ms":0},{"id":"verify.version","title":"Dump version is compatible with the restore server","status":"skip","expected":"-","actual":"not run","detail":"the drill stopped before verification: the restore target could not be started","items":[],"duration_ms":0},{"id":"verify.tables","title":"Every table the dump had exists after restore","status":"skip","expected":"-","actual":"not run","detail":"the drill stopped before verification: the restore target could not be started","items":[],"duration_ms":0},{"id":"verify.rowcounts","title":"Row counts match the dump","status":"skip","expected":"-","actual":"not run","detail":"the drill stopped before verification: the restore target could not be started","items":[],"duration_ms":0},{"id":"verify.sequences","title":"Sequence positions match the dump","status":"skip","expected":"-","actual":"not run","detail":"the drill stopped before verification: the restore target could not be started","items":[],"duration_ms":0},{"id":"verify.extensions","title":"Every extension the dump had is installed","status":"skip","expected":"-","actual":"not run","detail":"the drill stopped before verification: the restore target could not be started","items":[],"duration_ms":0},{"id":"verify.checksums","title":"Table data matches the dump","status":"skip","expected":"-","actual":"not run","detail":"the drill stopped before verification: the restore target could not be started","items":[],"duration_ms":0},{"id":"verify.constraints","title":"Constraints and indexes are valid after restore","status":"skip","expected":"-","actual":"not run","detail":"the drill stopped before verification: the restore target could not be started","items":[],"duration_ms":0},{"id":"verify.completeness","title":"The dump held everything the source database had","status":"skip","expected":"-","actual":"not run","detail":"the drill stopped before verification: the restore target could not be started","items":[],"duration_ms":0}]},"timing":{"preflight_ms":0,"startup_ms":0,"restore_ms":0,"verify_ms":0,"cleanup_ms":0,"overhead_ms":1,"total_ms":1,"note":"each phase is timed on its own and rounded up to the nearest millisecond, so the phases can add up to more than total_ms by up to one millisecond per phase; overhead_ms is the part of the run that belongs to none of them (sparekeydb's own start, assembly of the report)"},"artifacts":{"json":"docs/examples/error.json","html":""},"notes":[]}</script>
+</body>
+</html>
