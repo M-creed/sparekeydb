@@ -62,7 +62,7 @@ Exit status:
   0  pass: the restore worked and a manifest proved the dump was complete
   1  fail: the backup, the dump or the restore is not sound
   2  error: the drill could not be run (no Docker, unreadable file, bad manifest)
-  3  restored, completeness unverified: no manifest was supplied, or a comparison could not run
+  3  restored, but not proven: no manifest was supplied, or a check the verdict rests on could not run
 `
 
 func main() {
