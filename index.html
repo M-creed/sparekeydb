@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SpareKeyDB — verify the backup on your disk</title>
-<meta name="description" content="SpareKeyDB restores your PostgreSQL dump into a throwaway, network-less container, proves the data landed, and writes a report you can hand to anyone. No account. No cloud. AGPL-3.0.">
+<meta name="description" content="SpareKeyDB restores your PostgreSQL dump into a throwaway container on your own machine, proves the data landed, and writes a report you can hand to anyone. No account. No cloud. AGPL-3.0.">
 <meta name="theme-color" content="#07090d">
 <link rel="icon" href="logo.svg" type="image/svg+xml">
 <meta property="og:title" content="SpareKeyDB — verify the backup on your disk">
@@ -259,7 +259,7 @@
   <div class="pill"><span class="d"></span>Open source · AGPL-3.0 · PostgreSQL</div>
   <h1>SpareKeyDB</h1>
   <p class="lead">Verify the backup on your disk.</p>
-  <p class="sub">Restores your PostgreSQL dump into a throwaway, network-less container, proves the data landed, and writes a report you can hand to anyone. No account. No cloud.</p>
+  <p class="sub">Restores your PostgreSQL dump into a throwaway container on your own machine, proves the data landed, and writes a report you can hand to anyone. No account. No cloud.</p>
   <div class="cta">
     <a class="btn btn-p" href="https://github.com/M-creed/sparekeydb/releases"><svg viewBox="0 0 24 24"><path d="M12 3v12"/><path d="M7 11l5 5 5-5"/><path d="M5 21h14"/></svg>Download binary</a>
     <a class="btn btn-g" href="https://github.com/M-creed/sparekeydb"><svg viewBox="0 0 24 24"><path d="M12 .5C5.7.5.5 5.7.5 12a11.5 11.5 0 0 0 7.9 10.9c.6.1.8-.2.8-.6v-2c-3.2.7-3.9-1.5-3.9-1.5-.5-1.3-1.3-1.7-1.3-1.7-1.1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.8-1.6-2.6-.3-5.3-1.3-5.3-5.8 0-1.3.5-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.3 1.2a11.4 11.4 0 0 1 6 0C17.3 4.5 18.3 4.8 18.3 4.8c.6 1.6.2 2.8.1 3.1.8.8 1.2 1.8 1.2 3.1 0 4.5-2.7 5.5-5.3 5.8.4.4.8 1.1.8 2.2v3.3c0 .4.2.7.8.6A11.5 11.5 0 0 0 23.5 12C23.5 5.7 18.3.5 12 .5z"/></svg>View on GitHub</a>
@@ -303,7 +303,7 @@
 <div class="proof">
   <div class="pf"><div class="n">9<small>checks</small></div><div class="d">Every run checks connect, tables, row counts, sequences, extensions, checksums, constraints and completeness.</div></div>
   <div class="pf"><div class="n">4<small>verdicts</small></div><div class="d">PASS, PASS (UNVERIFIED), FAIL or COULD NOT RUN. Never a green light the backup did not earn.</div></div>
-  <div class="pf"><div class="n">0<small>bytes uploaded</small></div><div class="d">The Docker target runs with no network, and the report is written on the machine that ran the drill.</div></div>
+  <div class="pf"><div class="n">0<small>bytes uploaded</small></div><div class="d">Nothing is uploaded: the restore runs in a container on the machine that ran the drill, and the report is written there too.</div></div>
 </div>
 
 <div class="doc">

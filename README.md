@@ -4,7 +4,7 @@
 
 **Verify the backup on your disk. No account. No cloud. Your data never leaves your machine.**
 
-SpareKeyDB restores your existing PostgreSQL backup into a temporary, network-less Docker container, checks that the data is really there, measures how long the restore took, and writes a report you can hand to anyone: PASS, PASS (UNVERIFIED), FAIL, or COULD NOT RUN — never a green light the backup did not earn.
+SpareKeyDB restores your existing PostgreSQL backup into a temporary Docker container on your own machine, checks that the data is really there, measures how long the restore took, and writes a report you can hand to anyone: PASS, PASS (UNVERIFIED), FAIL, or COULD NOT RUN — never a green light the backup did not earn.
 
 ```
 sparekeydb run --dump prod-2026-12-20.dump --target docker --image postgres:16
@@ -54,6 +54,8 @@ If you already have a database to restore into:
 ```
 sparekeydb run --dump backup.dump --target local --dsn postgres://postgres@127.0.0.1:5432/scratch
 ```
+
+The database in `--dsn` must already exist: it is the connection SpareKeyDB uses to reach the server, and the restore goes into a scratch database it creates next to it. A missing database shows up as `environment.target_timeout`, because the tool cannot tell a missing database from a server that never answered.
 
 ## The four verdicts
 

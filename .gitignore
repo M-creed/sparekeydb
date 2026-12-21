@@ -1,0 +1,19 @@
+# build output
+/sparekeydb
+/sparekeydb.exe
+dist/
+
+# what a run writes next to you by default
+sparekeydb-*.json
+sparekeydb-*.html
+/sparekeydb-report.html
+
+# local dumps and manifests at the repo root; the fixtures under test/ stay tracked
+/*.dump
+/*.manifest.json
+/*.tar
+
+# editors and OS
+.DS_Store
+.idea/
+.vscode/
