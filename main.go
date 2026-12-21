@@ -37,6 +37,7 @@ capture options (run before pg_dump, against the source database):
   --digests               also hash each table's data (slower, stronger)
   --digest-tables LIST    comma separated tables to hash
   --digest-max-bytes N    skip hashing tables bigger than this (default 512MB)
+  --quiet                 print only the one-line summary
 
 run options:
   --dump PATH             dump to test (custom, tar, directory or plain SQL)
@@ -218,10 +219,12 @@ func cmdRun(args []string) int {
 	}
 
 	if err := core.WriteReports(rep, *jsonOut, *htmlOut); err != nil {
+		// The verdict is worth printing, but a drill that cannot write its
+		// report has not delivered its result: say so and exit as an error
+		// rather than claiming artifacts that are not there.
 		fmt.Fprintf(os.Stderr, "sparekeydb: could not write the report: %v\n", err)
-		if rep.Run.ExitCode == 0 {
-			return 2
-		}
+		printSummary(rep, *quiet)
+		return 2
 	}
 
 	printSummary(rep, *quiet)
@@ -252,7 +255,10 @@ func printSummary(rep *core.Report, quiet bool) {
 		}
 	}
 	if rep.Artifacts.JSON != "" {
-		fmt.Printf("  json %s\n  html %s\n", rep.Artifacts.JSON, rep.Artifacts.HTML)
+		fmt.Printf("  json %s\n", rep.Artifacts.JSON)
+	}
+	if rep.Artifacts.HTML != "" {
+		fmt.Printf("  html %s\n", rep.Artifacts.HTML)
 	}
 }
 

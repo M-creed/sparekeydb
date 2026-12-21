@@ -1,98 +1,259 @@
-<p align="center"><img src="logo.svg" width="96" alt="SpareKeyDB"></p>
-
 # SpareKeyDB
 
-**Verify the backup on your disk. No account. No cloud. Your data never leaves your machine.**
+Proves two things about a PostgreSQL backup: that it restores, and that it held
+everything the source database had.
 
-SpareKeyDB restores your existing PostgreSQL backup into a temporary Docker container on your own machine, checks that the data is really there, measures how long the restore took, and writes a report you can hand to anyone: PASS, PASS (UNVERIFIED), FAIL, or COULD NOT RUN — never a green light the backup did not earn.
+Two commands do the work:
 
-```
-sparekeydb run --dump prod-2026-12-20.dump --target docker --image postgres:16
-```
+- `capture` runs against the source database **before** `pg_dump` and records
+  what a complete dump must contain.
+- `run` restores the dump into a throwaway PostgreSQL, checks it against that
+  manifest, times the restore, and writes a JSON report plus a one page HTML
+  report.
 
-Generated locally. No data left this machine.
+Everything runs locally. No account, no upload, no telemetry, no network call
+except pulling the Postgres image when Docker needs it.
 
-New to SpareKeyDB? [Read the explainer](docs/ABOUT.md): what it proves, how it works, and what it does not claim.
+## Why it takes two commands
 
-## Why it exists
+`pg_restore` carries on after an error and still exits non-zero with the data
+half loaded. A tool that only looks at the exit status will call a broken backup
+a clean drill.
 
-`pg_restore` exiting 0 does not mean your backup is good. It means it did not fail on the objects it tried. A dump made with `--exclude-table-data`, a truncated file, a missing extension or a role that does not exist on the target can all leave you with a database that looks restored and is not.
+Worse, a dump can be missing data and still look perfect: taken with
+`--exclude-table-data`, or cut short by a backup script that swallowed its own
+failure. It restores cleanly, exits 0, and matches its own contents exactly,
+because the dump is all it is compared against. Only counts taken on the source
+before the dump ran can show the gap.
 
-SpareKeyDB restores the backup for real, then asks the restored database whether the data is actually there.
+So SpareKeyDB never claims a backup is complete from dump data alone. Without
+a manifest a clean run is reported as `PASS, UNVERIFIED`: the restore is proven,
+completeness is not.
 
-## Install
+## Build
 
-Download a binary for your platform from the releases page, or build from source:
+    go build -o sparekeydb .
 
-```
-go build -o sparekeydb .
-./sparekeydb version
-```
+Go 1.22 or newer, no third party modules. `pg_restore`, `psql` and `pg_dump`
+must be on PATH for the local target; the docker target uses the client inside
+the image.
 
-You need `pg_restore` on your PATH, and Docker if you use the Docker target.
+## Use
 
-## Quick start
+    # 1. before the backup, on the source database
+    ./sparekeydb capture --dsn postgres://user:pass@db/shop --out shop-counts.json
 
-Two steps, and the order matters.
+    # 2. pg_dump as usual
+    pg_dump -Fc postgres://user:pass@db/shop -f shop.dump
 
-**1. Capture what the source holds, at backup time:**
+    # 3. any time later, prove it
+    ./sparekeydb run --dump shop.dump --manifest shop-counts.json
 
-```
-sparekeydb capture --dsn postgres://user:pass@host:5432/prod --out prod-2026-12-20.manifest.json --digests
-```
+Capture and dump should happen back to back. Rows written between the two show
+up as mismatches that are not the backup's fault, so a manifest captured more
+than an hour before the dump is flagged as `manifest.stale`.
 
-**2. Restore and verify, whenever you want to know:**
+`capture --digests` also hashes each table's data, which catches a dump with the
+right number of rows and the wrong contents:
 
-```
-sparekeydb run --dump prod-2026-12-20.dump --manifest prod-2026-12-20.manifest.json --target docker --image postgres:16
-```
+    ./sparekeydb capture --dsn ... --out shop-counts.json --digests
 
-Run `capture` immediately before `pg_dump`, not hours earlier and not after. The report warns you (`manifest.stale`, `manifest.after_dump`) if the gap is large enough to make the comparison misleading.
+### Where to restore
 
-If you already have a database to restore into:
+    # throwaway postgres:16 container (default)
+    ./sparekeydb run --dump shop.dump --manifest shop-counts.json
 
-```
-sparekeydb run --dump backup.dump --target local --dsn postgres://postgres@127.0.0.1:5432/scratch
-```
+    # a scratch database on an existing server
+    ./sparekeydb run --dump shop.dump --manifest shop-counts.json \
+        --target local --dsn postgres://user:pass@127.0.0.1:5432/postgres
 
-The database in `--dsn` must already exist: it is the connection SpareKeyDB uses to reach the server, and the restore goes into a scratch database it creates next to it. A missing database shows up as `environment.target_timeout`, because the tool cannot tell a missing database from a server that never answered.
+### Exit status
 
-## The four verdicts
+| code | meaning |
+| --- | --- |
+| `0` | pass: the restore worked and a manifest proved the dump was complete |
+| `1` | fail: the backup, the dump or the restore is not sound |
+| `2` | error: the drill could not be run (no Docker, unreadable file, bad manifest) |
+| `3` | restored, completeness unverified: no manifest was supplied |
 
-| Verdict | Exit | Meaning |
-| --- | --- | --- |
-| `pass` | 0 | The restore succeeded **and** the manifest proves the dump held everything the source held. |
-| `pass_unverified` | 3 | The restore succeeded and everything in the dump landed, but nothing proves the dump was complete. |
-| `fail` | 1 | The backup itself is bad, or did not restore fully. |
-| `error` | 2 | SpareKeyDB could not run the drill at all. Not a verdict about your backup. |
+`--require-manifest` turns that last case into a failure, for a pipeline that
+will not accept an unproven backup.
 
-`--require-manifest` turns `pass_unverified` into a failure, for CI that will not accept an unproven backup.
+Both report paths default to `./sparekeydb-<run id>.json` and `.html`.
 
-## What gets checked
+### Options
 
-Nine checks, each with its own status and its own reason code:
+`capture`:
 
-`verify.connect` · `verify.version` · `verify.tables` · `verify.rowcounts` · `verify.sequences` · `verify.extensions` · `verify.checksums` · `verify.constraints` · `verify.completeness`
+| flag | meaning |
+| --- | --- |
+| `--dsn DSN` | source database |
+| `--out FILE` | where to write the manifest |
+| `--digests` | also hash each table's data |
+| `--digest-tables LIST` | hash only these tables |
+| `--digest-max-bytes N` | skip hashing tables bigger than this (default 512 MB) |
 
-The check titles tell the truth about what was compared. With a manifest, row counts match **the source**. Without one, they match **the dump**, which cannot show data the dump never had.
+`run`:
+
+| flag | meaning |
+| --- | --- |
+| `--dump PATH` | custom, tar, directory, or plain SQL dump |
+| `--manifest PATH` | manifest from `capture`; without it completeness is unverified |
+| `--require-manifest` | treat a missing manifest as a failure |
+| `--target docker\|local` | where to restore, default `docker` |
+| `--image TAG` | Postgres image, default `postgres:16` |
+| `--dsn DSN` | server for the local target |
+| `--ignore-error REGEX` | repeatable, matched against each stderr line |
+| `--checksum-tables LIST` | tables to checksum, default the manifest's digests or 3 sampled tables |
+| `--no-checksum` | skip data checksums |
+| `--jobs N` | `pg_restore --jobs` |
+| `--timeout DURATION` | whole drill, default 15m |
+| `--keep-container` | leave the container running for inspection |
+| `--preserve-owner` | restore ownership and ACLs instead of `--no-owner --no-acl` |
+
+## What a run does
+
+1. Reads the dump without any external tool: format from the bytes, archive
+   version from the `PGDMP` header, sha256, size. A file that is not a dump is
+   rejected before anything is started.
+2. Loads the manifest, if one was given. That is what makes the verdict a pass
+   rather than a pass unverified.
+3. Starts the target: `docker run --network none` with the dump's directory
+   mounted read only and no published port. The container has no network at
+   all: the drill talks to it only through `docker exec` and the mount, never
+   over TCP, so the restored data cannot leave the machine and the image cannot
+   reach out. It then waits for the entrypoint to announce that init finished.
+4. Reads the dump's own contents through `pg_restore -f -`: table list, rows per
+   table from the COPY blocks, sequence positions, extensions, schemas.
+5. Runs the restore, timed on its own.
+6. Parses stderr into structured errors, applying the ignore list.
+7. Runs the checks, timed separately from the restore.
+8. Removes the container (also when the run fails or is interrupted, unless
+   `--keep-container`), then writes both reports.
+
+The container is always cleaned up: cleanup is registered before the container
+starts, and it removes containers by the run's label rather than by a name held
+in memory, so a container that a failed `docker run` created before it could be
+recorded is removed too. When `docker run` itself fails, the report quotes
+docker's own error rather than the container id.
+
+## The checks
+
+| check | proves |
+| --- | --- |
+| `verify.connect` | the restored database answers queries |
+| `verify.version` | dump and server versions are compatible, with the mismatch as its own reason code |
+| `verify.tables` | every table the source had exists after restore |
+| `verify.rowcounts` | per-table row counts match the manifest, or the dump when there is none |
+| `verify.sequences` | sequence positions match, and are not behind the data they serve |
+| `verify.extensions` | every extension the source had is installed |
+| `verify.checksums` | sampled tables hold the same data: sha256 over sorted COPY rows, against the manifest's digests when it has them |
+| `verify.constraints` | no invalid indexes or constraints, and every index and constraint the dump names landed |
+| `verify.completeness` | the dump held everything the source database had |
+
+A check that cannot run is reported as `skip` with the reason, never dropped.
+
+## Design decisions worth knowing
+
+- **Expectations come from the manifest, not from the dump.** The dump's own
+  contents are still read, and still compared, because that is what catches a
+  restore that lost data. But a dump-against-dump comparison cannot prove
+  completeness, and the report says so.
+- **The digests compare like with like.** Both sides are PostgreSQL COPY text,
+  sorted, hashed with sha256, so row order does not matter and the source and
+  the restored database are computed the same way. Across major versions a
+  difference is reported as `warn`, not `fail`, because type output can change
+  between versions.
+- **Both sides hash in UTC.** A timestamptz renders in the session's zone, and a
+  dump records no zone of its own, so the same rows would otherwise hash
+  differently in Cairo and in a UTC container. Every hashing session is pinned
+  to UTC and the dump's timestamps are normalised to UTC before hashing, so the
+  same data compares equal wherever the drill runs.
+- **Readiness is not `pg_isready`.** The official postgres image answers that
+  from the temporary server initdb runs, which is shut down before the real one
+  starts. The drill waits for the entrypoint's own "init process complete"
+  announcement, then requires a query that still answers a moment later.
+- **Version mismatch is its own reason.** `version.dump_newer_than_server` is
+  checked before the restore is attempted; `version.pg_restore_too_old` covers a
+  client that cannot read the archive.
+- **An ignored error is not a hidden problem.** `--ignore-error` silences the
+  stderr reason only. The checks run regardless, so an ignored foreign key error
+  still shows up as a missing constraint.
+- **Ownership and ACLs are off by default.** A fresh server has no roles, so
+  `--no-owner --no-acl` avoids a wall of role errors that say nothing about the
+  backup. The report notes it.
+
+## Limitations
+
+- The docker target expects an image whose entrypoint announces that init
+  finished, as the official `postgres` image does. A custom image that never
+  prints that line is refused with a clear error after 90s rather than guessed
+  at from a port that answers.
+- Plain SQL dumps are restored with `psql -f`; errors are parsed from stderr,
+  which is less precise than `pg_restore`'s output.
+- Row counts are exact `count(*)` per table, on both sides. On a very large
+  database that is slower than an estimate, and it is the price of a real
+  comparison.
+- Without `--digests`, a manifest proves the row counts, not the row contents.
+  A dump with the right counts and wrong values passes.
+- Checksums cover the manifest's digests, or at most 3 sampled tables under
+  64 MB when there is no manifest.
+- The dump stream is read once for expectations and once for the restore, so a
+  large dump is decompressed twice.
 
 ## Reports
 
-Every run writes JSON and a self-contained HTML page — no external CSS, fonts or scripts, and the JSON is embedded in the page, so the human report and the machine report are one document.
+`docs/report-schema.md` documents the manifest, every JSON field, the failure
+reason codes and the HTML page. The HTML is one self-contained file with no
+external CSS, fonts, scripts or images, and it embeds the JSON, so the page and
+the machine report are the same document.
 
-`run.duration_ms` is the total. `timing` breaks it into restore, verify and total. `target.startup_ms` is the container or server startup.
+`docs/examples/` holds real reports from the fixture database: `pass.html`,
+`unverified.html`, `fail-rowcount.html` (a dump missing one table's data),
+`fail-constraint.html` (a restore that pg_restore carried on past), `error.html`
+(the drill could not run) and `warn-roles.html` (the dump expects a role the
+target does not have, reported as a warning under `--no-owner`).
 
-Warnings (`manifest.stale`, `manifest.after_dump`, `version.major_mismatch`, `restore.roles_missing`) appear in `run.failure_reasons` with severity `warn` and never change the verdict or the exit code. If you parse that array, filter on `severity`.
+## Tests
 
-## Limitations, stated plainly
+    # unit tests, no database needed
+    go test ./...
 
-- **PostgreSQL only.** The MVP targets Postgres dumps.
-- **A dump cannot prove its own completeness.** Only `capture` can, which is why the manifest exists. Without it you get `pass_unverified` and that is the honest answer.
-- **`--no-owner` hides role problems.** Restoring without ownership makes a missing role invisible; SpareKeyDB warns (`restore.roles_missing`) even then. Plain SQL dumps are the exception — ownership statements are inside the file and run anyway.
-- **Docker target tested on Linux only.** Verified on postgres:16 on Linux with Docker. Docker Desktop for macOS and Windows, Podman and rootless Docker are untested, and they behave differently.
-- **Checksums are sampled.** They compare a sample of tables, not every byte of a large database.
-- **A manifest from an older build will not match.** Digests are computed in UTC; re-capture after upgrading.
+    # full smoke test against a real server
+    SPAREKEYDB_DSN=postgres://postgres@127.0.0.1:5432/postgres \
+    SPAREKEYDB_SOURCE_DSN=postgres://postgres@127.0.0.1:5432/postgres \
+        ./test/smoke.sh
 
-## Licence
+`test/fixtures.sh` builds three source databases and the dump files:
 
-AGPL-3.0. See `LICENSE`.
+- `sk_src`, the main one: a healthy dump in custom, plain, directory and tar
+  form; a dump missing one table's data; a dump whose restore trips a foreign
+  key; a custom dump cut off mid-file; a plain dump cut off inside a COPY block;
+  and a schema-only dump where every table is empty.
+- `sk_ext`, which needs an extension (`citext`) the target may not have.
+- `sk_roles`, whose objects belong to a role that is dropped right after the
+  dump, so the target cannot satisfy the ownership.
+
+The smoke test runs 61 assertions. It captures a manifest from `sk_src` before the dumps are built,
+then runs every case with and without one, including a dump that changed a
+single row so the digests, not the counts, catch it. With no source server to
+capture from, it derives the manifest from the committed plain-SQL dump instead
+of using hand-copied numbers, so the two cannot drift apart. It also runs two
+cases with `PGTZ` set to another zone, because a checksum that depends on where
+the drill runs is a checksum that cries wolf.
+
+Two optional environment variables enable the cases that need more than a plain
+server:
+
+| variable | enables |
+| --- | --- |
+| `SPAREKEYDB_PG17_BIN` | dumps from a newer major, built by `test/newer-major.sh` |
+| `SPAREKEYDB_EXTENSION_DIR` | the missing-extension case, which hides one control file for the duration of the restore |
+
+Both cases skip, with a printed reason, when the variable or the file is not
+there.
+
+Without `SPAREKEYDB_DSN` the smoke test uses the docker target. With no Docker
+daemon available, `test/fake-docker/docker` can be put on PATH to exercise the
+docker code path against a local server; it is a stand-in for the CLI, not a
+Docker emulator, and proves nothing about real Docker behaviour.
