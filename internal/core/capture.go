@@ -195,7 +195,16 @@ func captureDigests(ctx context.Context, eng *LocalEngine, dsn string, m *Manife
 			continue
 		}
 		sum, rows, err := hashCopyReader(rc)
-		_ = rc.Close()
+		// Close reports the exit status of psql. A COPY that failed half way
+		// still sent the rows it managed, so a digest taken without asking is a
+		// digest of an unknown subset of the table.
+		if cerr := rc.Close(); cerr != nil {
+			if err == nil {
+				err = cerr
+			} else {
+				err = fmt.Errorf("%v; %v", err, cerr)
+			}
+		}
 		if err != nil {
 			m.DigestSkipped[table] = err.Error()
 			continue

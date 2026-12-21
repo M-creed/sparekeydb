@@ -443,7 +443,25 @@ func (d *drill) execute(ctx context.Context) {
 		rep.AddReason(r.Code, r.Severity, r.Message, r.Detail, r.Check, r.Object)
 	}
 	summarize(rep)
+	// Completeness is a claim about the comparisons, not about a flag. A
+	// manifest that was supplied and then contradicted by a failed comparison
+	// has proved nothing, so the report may not say it did.
+	if d.manifest != nil && !completenessProven(rep.Verification.Checks) {
+		rep.Run.Completeness = CompletenessUnverified
+	}
 	d.syncTarget()
+}
+
+// completenessProven reports whether verify.completeness ended up clean: pass,
+// or warn with a caveat about the manifest's timing. A fail means the checks
+// contradicted the manifest, and a skip means there was nothing to compare.
+func completenessProven(checks []Check) bool {
+	for _, c := range checks {
+		if c.ID == "verify.completeness" {
+			return c.Status == StatusPass || c.Status == StatusWarn
+		}
+	}
+	return false
 }
 
 // --- pieces -------------------------------------------------------------

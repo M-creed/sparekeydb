@@ -643,12 +643,77 @@ func redactArgv(argv []string) []string {
 	return out
 }
 
+// redactDSN removes the password from a connection string, in both of the
+// forms libpq accepts. A string that cannot be parsed still has to be redacted:
+// a password with a stray @ or : in it is exactly the kind that breaks a parser,
+// and writing it into a manifest or a report would leak it.
 func redactDSN(s string) string {
-	if u, err := url.Parse(s); err == nil && u.User != nil {
-		if _, has := u.User.Password(); has {
-			u.User = url.UserPassword(u.User.Username(), "****")
-			return strings.Replace(u.String(), "%2A%2A%2A%2A", "****", 1)
+	if strings.Contains(s, "://") {
+		return redactURLAuthority(s)
+	}
+	return redactKeywordDSN(s)
+}
+
+// redactURLAuthority masks the password in a connection URI. It does not use
+// net/url: a password with an @, a / or a stray % in it makes url.Parse fail or
+// misread where the password ends, and those are exactly the passwords that
+// must not be written down. libpq reads the userinfo up to the last @, so this
+// does the same.
+func redactURLAuthority(s string) string {
+	i := strings.Index(s, "://")
+	if i < 0 {
+		return s
+	}
+	rest := s[i+3:]
+	at := strings.LastIndex(rest, "@")
+	if at < 0 {
+		return s
+	}
+	userinfo := rest[:at]
+	colon := strings.Index(userinfo, ":")
+	if colon < 0 {
+		return s
+	}
+	return s[:i+3] + userinfo[:colon+1] + "****" + rest[at:]
+}
+
+// redactKeywordDSN masks password= in a libpq keyword/value string, including a
+// quoted value with spaces in it.
+func redactKeywordDSN(s string) string {
+	lower := strings.ToLower(s)
+	at := strings.Index(lower, "password")
+	if at < 0 {
+		return s
+	}
+	i := at + len("password")
+	for i < len(s) && (s[i] == ' ' || s[i] == '\t') {
+		i++
+	}
+	if i >= len(s) || s[i] != '=' {
+		return s
+	}
+	i++
+	for i < len(s) && (s[i] == ' ' || s[i] == '\t') {
+		i++
+	}
+	start := i
+	if i < len(s) && s[i] == '\'' {
+		i++
+		for i < len(s) {
+			if s[i] == '\\' {
+				i += 2
+				continue
+			}
+			if s[i] == '\'' {
+				i++
+				break
+			}
+			i++
+		}
+	} else {
+		for i < len(s) && s[i] != ' ' && s[i] != '\t' {
+			i++
 		}
 	}
-	return s
+	return s[:start] + "****" + s[i:]
 }

@@ -185,7 +185,62 @@ func (c *Checker) RunAll(ctx context.Context) ([]Check, []Reason) {
 	add(c.checkConstraints(ctx))
 	add(c.checkCompleteness(ctx))
 
+	// The completeness claim summarizes the comparisons, so it cannot be
+	// greener than they are: a row count that does not match is a dump that did
+	// not hold everything the source had, whatever the manifest says. Folded
+	// here, after every check has run, so each check stays a single question.
+	foldCompleteness(checks)
+
 	return checks, reasons
+}
+
+// comparisonCheckIDs are the checks that compare the restored database with the
+// source, through the manifest when there is one. verify.completeness is their
+// summary.
+var comparisonCheckIDs = []string{
+	"verify.tables", "verify.rowcounts", "verify.sequences",
+	"verify.extensions", "verify.checksums", "verify.constraints",
+}
+
+// foldCompleteness moves verify.completeness to the worst status among the
+// comparison checks, and names the ones that were not clean.
+func foldCompleteness(checks []Check) {
+	idx := -1
+	for i := range checks {
+		if checks[i].ID == "verify.completeness" {
+			idx = i
+		}
+	}
+	if idx < 0 || checks[idx].Status == StatusSkip {
+		// No manifest, or the check could not say anything: leave it alone. A
+		// skip here is already handled by the verdict, not by this fold.
+		return
+	}
+	rank := map[string]int{StatusPass: 0, StatusSkip: 0, StatusWarn: 1, StatusFail: 2}
+	worst := StatusPass
+	var named []string
+	for _, id := range comparisonCheckIDs {
+		for _, ch := range checks {
+			if ch.ID != id {
+				continue
+			}
+			if rank[ch.Status] > rank[worst] {
+				worst = ch.Status
+			}
+			if ch.Status == StatusWarn || ch.Status == StatusFail {
+				named = append(named, id+" "+ch.Status)
+			}
+		}
+	}
+	switch worst {
+	case StatusFail:
+		checks[idx].Status = StatusFail
+	case StatusWarn:
+		checks[idx].Status = StatusWarn
+	}
+	if len(named) > 0 {
+		checks[idx].Detail += "; not clean: " + strings.Join(named, ", ")
+	}
 }
 
 // ref names where the expectations came from, so no check claims to compare
@@ -259,6 +314,7 @@ func (c *Checker) checkVersion(ctx context.Context) (Check, []Reason) {
 	ch.Actual = fmt.Sprintf("dump %s, server %s", orDash(shortDump), orDash(shortSrv))
 	if err != nil {
 		ch.Status = StatusSkip
+		ch.FailedToRun = true
 		ch.Detail = "could not read the server version: " + err.Error()
 		return ch, nil
 	}
@@ -460,6 +516,7 @@ func (c *Checker) checkSequences(ctx context.Context) (Check, []Reason) {
 	ch.DurationMS = time.Since(t0).Milliseconds()
 	if err != nil {
 		ch.Status = StatusSkip
+		ch.FailedToRun = true
 		ch.Detail = "could not read sequences: " + err.Error()
 		return ch, nil
 	}
@@ -598,6 +655,7 @@ func (c *Checker) checkExtensions(ctx context.Context) (Check, []Reason) {
 	ch.DurationMS = time.Since(t0).Milliseconds()
 	if err != nil {
 		ch.Status = StatusSkip
+		ch.FailedToRun = true
 		ch.Detail = "could not list extensions: " + err.Error()
 		return ch, nil
 	}
@@ -661,6 +719,7 @@ func (c *Checker) checkChecksumsInner(ctx context.Context) (Check, []Reason) {
 		got, err := c.hashRestoredTable(ctx, table)
 		if err != nil {
 			ch.Status = StatusSkip
+			ch.FailedToRun = true
 			ch.Detail = "could not read " + table + " back: " + err.Error()
 			return ch, nil
 		}
@@ -694,7 +753,13 @@ func (c *Checker) checkChecksumsInner(ctx context.Context) (Check, []Reason) {
 		ch.Status = StatusWarn
 		ch.Detail = fmt.Sprintf("%d of %d %s %s; the dump and the server are different major versions, so type formatting can differ",
 			len(bad), len(items), plural(len(items), "table", "tables"), plural(len(bad), "differs", "differ"))
-		return ch, nil
+		// Allowed, but not proven: the bytes differ and the tool cannot tell a
+		// formatting difference from lost data across major versions, so the run
+		// may not end as a plain pass.
+		return ch, []Reason{{Code: "verify.checksum_unverified", Severity: SevWarn,
+			Message: ch.Detail,
+			Detail:  strings.Join(bad, ", ") + "; the tables were compared byte for byte against " + c.ref() + ", and a difference across major versions can be formatting rather than lost data",
+			Check:   ch.ID, Object: strings.Join(bad, ", ")}}
 	}
 	ch.Status = StatusFail
 	ch.Detail = fmt.Sprintf("%d of %d %s %s different data than %s",
@@ -710,6 +775,17 @@ func (c *Checker) hashRestoredTable(ctx context.Context, table string) (string, 
 	}
 	defer rc.Close()
 	sum, _, err := hashCopyReader(rc)
+	// A COPY that fails half way still returns the bytes it managed to send, and
+	// hashing those would produce a digest of nothing in particular. Close
+	// reports the exit status of psql, so its error decides whether the digest
+	// counts.
+	if cerr := rc.Close(); cerr != nil {
+		if err == nil {
+			err = cerr
+		} else {
+			err = fmt.Errorf("%v; %v", err, cerr)
+		}
+	}
 	return sum, err
 }
 

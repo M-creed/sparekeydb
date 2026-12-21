@@ -190,6 +190,12 @@ type Check struct {
 	Detail     string `json:"detail"`
 	Items      []any  `json:"items"`
 	DurationMS int64  `json:"duration_ms"`
+	// FailedToRun marks a skip that happened because the check could not run,
+	// not because there was nothing to check. A skip by configuration says the
+	// source had no sequences or the user turned checksums off; a skip here says
+	// the tool could not read the restored database, and a verdict cannot rest
+	// on a check that never ran.
+	FailedToRun bool `json:"failed_to_run,omitempty"`
 }
 
 // Timing holds the three numbers a reader compares. Target startup lives on
@@ -250,6 +256,16 @@ func (r *Report) AddReason(code, severity, message, detail, check, object string
 	})
 }
 
+// HasReason reports whether a reason with this code is on the report.
+func (r *Report) HasReason(code string) bool {
+	for _, f := range r.Run.FailureReasons {
+		if f.Code == code {
+			return true
+		}
+	}
+	return false
+}
+
 func (r *Report) HasSeverity(sev string) bool {
 	for _, f := range r.Run.FailureReasons {
 		if f.Severity == sev {
@@ -272,10 +288,13 @@ func (r *Report) Finalize() {
 	case r.HasSeverity(SevFail):
 		r.Run.Result = ResultFail
 		r.Run.ExitCode = 1
-	case r.Run.Completeness == CompletenessUnverified, len(r.skippedCoreChecks()) > 0:
-		// Either nothing proved the dump was complete, or a check that the
-		// verdict rests on could not run. Both are "restored, not proven", and
-		// neither is allowed to read as PASS.
+	case r.Run.Completeness == CompletenessUnverified,
+		len(r.skippedCoreChecks()) > 0,
+		r.HasReason("verify.checksum_unverified"):
+		// Three ways to be restored but not proven: nothing established the
+		// dump was complete, a check the verdict rests on could not run, or the
+		// table data could not be compared across major versions. None of them
+		// is allowed to read as PASS.
 		r.Run.Result = ResultPassUnverified
 		r.Run.ExitCode = 3
 	default:
@@ -300,7 +319,7 @@ var coreCheckIDs = map[string]bool{
 func (r *Report) skippedCoreChecks() []string {
 	var out []string
 	for _, c := range r.Verification.Checks {
-		if c.Status == StatusSkip && coreCheckIDs[c.ID] {
+		if c.Status == StatusSkip && (coreCheckIDs[c.ID] || c.FailedToRun) {
 			out = append(out, c.ID+": "+c.Detail)
 		}
 	}
