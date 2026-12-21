@@ -1,15 +1,23 @@
 {
   "schema_version": "1.2",
   "run": {
-    "id": "sk-20261221T213455Z-6cd22f",
-    "started_at": "2026-12-21T21:34:55Z",
-    "finished_at": "2026-12-21T21:34:56Z",
-    "duration_ms": 701,
+    "id": "sk-20261221T215226Z-5ace0d",
+    "started_at": "2026-12-21T21:52:26Z",
+    "finished_at": "2026-12-21T21:52:26Z",
+    "duration_ms": 852,
     "result": "pass_unverified",
     "exit_code": 3,
     "completeness": "unverified",
     "completeness_outcome": "no_manifest",
-    "failure_reasons": []
+    "failure_reasons": [
+      {
+        "code": "restore.roles_missing",
+        "severity": "warn",
+        "message": "the dump names 1 role the target does not have: app_owner",
+        "detail": "the target does not have app_owner; ownership was not restored (--no-owner --no-acl), so pg_restore reported nothing about them. Pass --preserve-owner to restore ownership and see the errors; the roles named here are the ones the dump gives objects to or grants privileges to",
+        "check": "restore"
+      }
+    ]
   },
   "environment": {
     "tool_version": "0.1.7",
@@ -54,18 +62,18 @@
     "engine": "local",
     "host": "127.0.0.1",
     "port": 5433,
-    "database": "sparekeydb_0316af13",
+    "database": "sparekeydb_e82a0e30",
     "server_version": "14.25 (Ubuntu 14.25-0ubuntu0.22.04.2)",
-    "startup_ms": 70,
+    "startup_ms": 91,
     "kept": false
   },
   "restore": {
-    "started_at": "2026-12-21T21:34:56Z",
-    "duration_ms": 34,
+    "started_at": "2026-12-21T21:52:26Z",
+    "duration_ms": 38,
     "command": [
       "pg_restore",
       "-d",
-      "postgres://postgres@127.0.0.1:5433/sparekeydb_0316af13",
+      "postgres://postgres@127.0.0.1:5433/sparekeydb_e82a0e30",
       "--no-owner",
       "--no-acl",
       "test/fixtures/missing-role.dump"
@@ -80,8 +88,8 @@
     "errors": []
   },
   "verification": {
-    "started_at": "2026-12-21T21:34:56Z",
-    "duration_ms": 376,
+    "started_at": "2026-12-21T21:52:26Z",
+    "duration_ms": 465,
     "summary": {
       "pass": 7,
       "warn": 0,
@@ -98,7 +106,7 @@
         "actual": "1",
         "detail": "",
         "items": [],
-        "duration_ms": 27
+        "duration_ms": 32
       },
       {
         "id": "verify.version",
@@ -108,7 +116,7 @@
         "actual": "dump 14.25, server 14.25",
         "detail": "same major version",
         "items": [],
-        "duration_ms": 27
+        "duration_ms": 32
       },
       {
         "id": "verify.tables",
@@ -119,7 +127,7 @@
         "unit": "tables",
         "detail": "1 table from the dump is present",
         "items": [],
-        "duration_ms": 28
+        "duration_ms": 35
       },
       {
         "id": "verify.rowcounts",
@@ -130,7 +138,7 @@
         "unit": "rows",
         "detail": "1 table matches the dump row for row (3 rows)",
         "items": [],
-        "duration_ms": 57
+        "duration_ms": 68
       },
       {
         "id": "verify.sequences",
@@ -141,7 +149,7 @@
         "unit": "sequences",
         "detail": "1 sequence position matches the dump",
         "items": [],
-        "duration_ms": 29
+        "duration_ms": 36
       },
       {
         "id": "verify.extensions",
@@ -151,7 +159,7 @@
         "actual": null,
         "detail": "the dump installs no extensions",
         "items": [],
-        "duration_ms": 27
+        "duration_ms": 44
       },
       {
         "id": "verify.checksums",
@@ -161,7 +169,7 @@
         "actual": "1 of 1 table matches",
         "detail": "1 table matches the dump byte for byte",
         "items": [],
-        "duration_ms": 28
+        "duration_ms": 39
       },
       {
         "id": "verify.constraints",
@@ -186,13 +194,13 @@
     ]
   },
   "timing": {
-    "preflight_ms": 72,
-    "startup_ms": 70,
-    "restore_ms": 34,
-    "verify_ms": 376,
-    "cleanup_ms": 61,
-    "overhead_ms": 88,
-    "total_ms": 701,
+    "preflight_ms": 95,
+    "startup_ms": 91,
+    "restore_ms": 38,
+    "verify_ms": 465,
+    "cleanup_ms": 64,
+    "overhead_ms": 99,
+    "total_ms": 852,
     "note": "each phase is timed on its own and rounded up to the nearest millisecond, so the phases can add up to more than total_ms by up to one millisecond per phase; overhead_ms is the part of the run that belongs to none of them (sparekeydb's own start, assembly of the report)"
   },
   "artifacts": {
