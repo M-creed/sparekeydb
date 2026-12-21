@@ -39,7 +39,10 @@ func TestCompletenessProseSaysItDidNotMatch(t *testing.T) {
 	if !strings.Contains(comp.Detail, "does not match") {
 		t.Errorf("the detail does not say it did not match: %q", comp.Detail)
 	}
-	if rep.Run.Completeness != CompletenessUnverified {
-		t.Errorf("Run.Completeness = %q, want unverified: the comparisons contradicted the manifest", rep.Run.Completeness)
+	// The comparisons contradicted the manifest, so the report says "failed": a
+	// comparison that could not be made is the other word, and the console, the
+	// page and the JSON all read this one.
+	if rep.Run.Completeness != CompletenessFailed {
+		t.Errorf("Run.Completeness = %q, want failed: the comparisons contradicted the manifest", rep.Run.Completeness)
 	}
 }

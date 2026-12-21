@@ -75,7 +75,7 @@ func Capture(ctx context.Context, dsn string, opts CaptureOptions) (*Manifest, e
 	}
 
 	m := &Manifest{
-		SchemaVersion: SchemaVersion,
+		SchemaVersion: ManifestSchemaVersion,
 		Tool:          "sparekeydb " + ToolVersion,
 		CapturedAt:    time.Now().UTC().Format(time.RFC3339),
 		Source:        SourceInfo{DSNRedacted: redactDSN(dsn)},
@@ -287,6 +287,11 @@ func LoadManifest(path string) (*Manifest, error) {
 
 // ManifestSchemas are the manifest schema versions this build can read.
 var ManifestSchemas = []string{"1.0", "1.1"}
+
+// ManifestSchemaVersion is what this build writes. It is its own constant: the
+// report schema and the manifest schema change for different reasons, and tying
+// them together meant bumping the report made every new manifest unreadable.
+const ManifestSchemaVersion = "1.1"
 
 func supportedManifestSchema(v string) bool {
 	for _, s := range ManifestSchemas {

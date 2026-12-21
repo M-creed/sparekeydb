@@ -30,9 +30,14 @@ type htmlView struct {
 	TargetLine   string
 	DumpKnown    bool
 	Unverified   bool
-	HasErrors    bool
-	Warnings     int
-	TimeRows     []timeRow
+	// CompletenessAdvice picks the sentence under the verdict: which kind of
+	// unverified this is. A run nothing was compared against must not be told
+	// its comparisons "did not match", which is what the manifest's mere
+	// presence used to say.
+	CompletenessAdvice string
+	HasErrors          bool
+	Warnings           int
+	TimeRows           []timeRow
 }
 
 // timeRow is one phase of the run. Each phase is rounded up to the nearest
@@ -52,6 +57,7 @@ type timeRow struct {
 // and JetBrains Mono: at these sizes the difference is invisible, and embedding
 // the two families would add about 106 KB to every report the tool writes.
 func RenderHTML(rep *Report) (string, error) {
+	rep.syncOutcome()
 	b, err := json.Marshal(rep)
 	if err != nil {
 		return "", err
@@ -138,6 +144,14 @@ func RenderHTML(rep *Report) (string, error) {
 	// missing. A drill that stepped down because a check could not run says so
 	// in the headline instead.
 	v.Unverified = rep.Run.Result == ResultPassUnverified && rep.Run.Completeness != CompletenessVerified
+	switch rep.CompletenessOutcome() {
+	case CompletenessOutcomeMismatch:
+		v.CompletenessAdvice = "mismatch"
+	case CompletenessOutcomeNotRun:
+		v.CompletenessAdvice = "not_run"
+	case CompletenessOutcomeNoManifest:
+		v.CompletenessAdvice = "no_manifest"
+	}
 	v.HasErrors = len(rep.Restore.Errors) > 0
 
 	tmpl, err := template.New("report").Funcs(template.FuncMap{
@@ -683,7 +697,7 @@ details summary{cursor:pointer;color:var(--tx3);font-size:11.5px;margin-top:6px}
     <div>
       <h1>{{.Headline}}</h1>
       <p class="vsub">{{.Subline}}</p>
-      {{if .Unverified}}{{if .Rep.Manifest}}<p class="vsub">The manifest was supplied, but the comparisons above did not match it, so nothing here proves the dump was complete.</p>{{else}}<p class="vsub">To prove completeness, run <span class="nw">sparekeydb capture</span> on the source before pg_dump, then pass the file with <span class="nw">--manifest</span>.</p>{{end}}{{end}}
+      {{if .Unverified}}{{if eq .CompletenessAdvice "mismatch"}}<p class="vsub">The manifest was supplied, but the comparisons above did not match it, so nothing here proves the dump was complete.</p>{{else if eq .CompletenessAdvice "not_run"}}<p class="vsub">The manifest was supplied, but no comparison could be made against it, so nothing here proves the dump was complete.</p>{{else if eq .CompletenessAdvice "no_manifest"}}<p class="vsub">To prove completeness, run <span class="nw">sparekeydb capture</span> on the source before pg_dump, then pass the file with <span class="nw">--manifest</span>.</p>{{end}}{{end}}
     </div>
   </div>
 

@@ -215,10 +215,9 @@ func TestUnverifiedWithAManifestSaysWhy(t *testing.T) {
 	r := sampleReport()
 	r.Run.Result = ResultPassUnverified
 	r.Run.ExitCode = 3
-	r.Run.Completeness = CompletenessUnverified
-	// A run that was contradicted had a comparison that ran and failed. Leaving
-	// the check passing here would describe a state that cannot happen, and the
-	// subline would be tested against the wrong story.
+	// The enum carries the story: "failed" is a comparison that ran and
+	// contradicted the manifest.
+	r.Run.Completeness = CompletenessFailed
 	for i := range r.Verification.Checks {
 		if r.Verification.Checks[i].ID == "verify.completeness" {
 			r.Verification.Checks[i].Status = StatusFail
@@ -252,6 +251,17 @@ func TestUnverifiedWithAManifestSaysWhy(t *testing.T) {
 	}
 	if strings.Contains(out3, "did not match the manifest") {
 		t.Error("the page says the comparisons disagreed, but none of them ran")
+	}
+	// The advice paragraph under the verdict said "the comparisons above did
+	// not match it" for any run that merely had a manifest, so a run nothing
+	// was compared against was told its comparisons disagreed. The first
+	// version of this test looked for "did not match the manifest" and missed
+	// the shorter sentence entirely.
+	if strings.Contains(out3, "did not match it") {
+		t.Error("the advice under the verdict says the comparisons disagreed, but none of them ran")
+	}
+	if !strings.Contains(out3, "no comparison could be made against it") {
+		t.Error("the advice under the verdict does not say no comparison was made")
 	}
 
 	// And the other way round: with no manifest, the hint to capture one stays.

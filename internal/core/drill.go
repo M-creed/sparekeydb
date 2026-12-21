@@ -69,6 +69,7 @@ func RunDrill(ctx context.Context, opts Options) (*Report, error) {
 	// The report names the file it was given even when that file turns out not
 	// to be a dump: a report that cannot say which file failed is not evidence.
 	rep.Dump.Path = opts.DumpPath
+	rep.ManifestPath = opts.ManifestPath
 	rep.Restore.Status = RestoreNotRun
 	rep.Restore.ExitCode = -1
 	rep.Restore.Errors = []RestoreError{}
@@ -603,7 +604,12 @@ func (d *drill) execute(ctx context.Context) {
 	// manifest that was supplied and then contradicted by a failed comparison
 	// has proved nothing, so the report may not say it did.
 	if d.manifest != nil && !completenessProven(rep.Verification.Checks) {
+		// The enum says which of the two stories this is, so the console, the
+		// page and the JSON cannot tell different ones.
 		rep.Run.Completeness = CompletenessUnverified
+		if completenessCheckFailed(rep.Verification.Checks) {
+			rep.Run.Completeness = CompletenessFailed
+		}
 	}
 	// A check that could not run steps the verdict down, and the report has to
 	// say which one and why: an empty failure_reasons array with exit 3 leaves a
@@ -1131,6 +1137,7 @@ func WriteReports(rep *Report, jsonPath, htmlPath string) error {
 	// copy saying artifacts.html: "" while the JSON beside it named the page:
 	// two documents that were supposed to be the same one.
 	rep.Artifacts = Artifacts{JSON: jsonPath, HTML: htmlPath}
+	rep.syncOutcome()
 	html, herr := RenderHTML(rep)
 	if herr == nil {
 		if werr := os.WriteFile(htmlPath, []byte(html), 0o644); werr != nil {

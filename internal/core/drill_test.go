@@ -138,7 +138,7 @@ func writeManifest(t *testing.T, digest string) string {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "shop.manifest.json")
 	body := `{
-  "schema_version": "` + SchemaVersion + `",
+  "schema_version": "` + ManifestSchemaVersion + `",
   "tool": "sparekeydb test",
   "captured_at": "2026-12-21T01:48:24Z",
   "source": {"database": "shop", "server_version": "16.4"},
@@ -281,7 +281,7 @@ func TestSkippedDigestIsNotACleanPass(t *testing.T) {
 
 	path := filepath.Join(t.TempDir(), "shop.manifest.json")
 	body := `{
-  "schema_version": "` + SchemaVersion + `",
+  "schema_version": "` + ManifestSchemaVersion + `",
   "tool": "sparekeydb test",
   "captured_at": "2026-12-21T01:48:24Z",
   "source": {"database": "shop", "server_version": "16.4"},
@@ -424,7 +424,7 @@ func TestMissingCaptureTimeIsSaidOutLoud(t *testing.T) {
 
 	path := filepath.Join(t.TempDir(), "handmade.manifest.json")
 	body := `{
-  "schema_version": "` + SchemaVersion + `",
+  "schema_version": "` + ManifestSchemaVersion + `",
   "tool": "hand made",
   "source": {"database": "shop", "server_version": "16.4"},
   "tables": ["public.t"],
@@ -500,7 +500,7 @@ func TestManifestWithoutCountsIsNotACleanPass(t *testing.T) {
 
 	path := filepath.Join(t.TempDir(), "countless.manifest.json")
 	body := `{
-  "schema_version": "` + SchemaVersion + `",
+  "schema_version": "` + ManifestSchemaVersion + `",
   "tool": "hand made",
   "captured_at": "2026-12-21T06:00:00Z",
   "source": {"database": "shop", "server_version": "16.4"},
@@ -555,7 +555,7 @@ func TestManifestWithOneCountedTableStillNamesTheOther(t *testing.T) {
 
 	path := filepath.Join(t.TempDir(), "half.manifest.json")
 	body := `{
-  "schema_version": "` + SchemaVersion + `",
+  "schema_version": "` + ManifestSchemaVersion + `",
   "tool": "hand made",
   "captured_at": "2026-12-21T06:00:00Z",
   "source": {"database": "shop", "server_version": "16.4"},
@@ -605,7 +605,7 @@ func TestManifestForAnotherDatabaseFails(t *testing.T) {
 
 	path := filepath.Join(t.TempDir(), "other.manifest.json")
 	body := `{
-  "schema_version": "` + SchemaVersion + `",
+  "schema_version": "` + ManifestSchemaVersion + `",
   "tool": "hand made",
   "captured_at": "2026-12-21T06:00:00Z",
   "source": {"database": "shop", "server_version": "16.4"},
@@ -699,7 +699,7 @@ func TestPlainSQLDumpRecordsNoDatabaseName(t *testing.T) {
 	useEngine(t, eng)
 	path := filepath.Join(t.TempDir(), "m.manifest.json")
 	body := `{
-  "schema_version": "` + SchemaVersion + `",
+  "schema_version": "` + ManifestSchemaVersion + `",
   "tool": "hand made",
   "captured_at": "2026-12-21T06:00:00Z",
   "source": {"database": "shop", "server_version": "16.4"},
