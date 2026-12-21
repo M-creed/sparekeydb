@@ -228,17 +228,21 @@ func splitUnit(s string) (string, string) {
 // of: the manifest's unhashed tables, or the tables whose checksums differed
 // across major versions. Zero means the step-down came from somewhere else.
 func unprovenTableCount(rep *Report) int {
-	if rep.HasReason("verify.digest_skipped") && rep.Manifest != nil && rep.Manifest.DigestSkipped > 0 {
-		return rep.Manifest.DigestSkipped
+	n := 0
+	// The two sets are disjoint: a table whose digest was skipped has no digest
+	// to mismatch, and a table that mismatched was hashed. A run can carry both
+	// reasons, so the counts add.
+	if rep.Manifest != nil {
+		n += rep.Manifest.DigestSkipped
 	}
 	if rep.HasReason("verify.checksum_unverified") {
 		for _, c := range rep.Verification.Checks {
-			if c.ID == "verify.checksums" && len(c.Items) > 0 {
-				return len(c.Items)
+			if c.ID == "verify.checksums" {
+				n += len(c.Items)
 			}
 		}
 	}
-	return 0
+	return n
 }
 
 func firstFailure(rep *Report) *Reason {

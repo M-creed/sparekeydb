@@ -275,6 +275,25 @@ func TestHeroNamesWhatIsUnproven(t *testing.T) {
 			},
 			want: "the contents of 1 table were not proven",
 		},
+		{
+			name: "both-reasons-add-up",
+			build: func(r *Report) {
+				r.Run.Result = ResultPassUnverified
+				r.Run.ExitCode = 3
+				r.Manifest.DigestSkipped = 2
+				r.Run.FailureReasons = []Reason{
+					{Code: "verify.digest_skipped", Severity: SevWarn,
+						Message: "2 tables in the manifest could not be hashed, so their contents are not proven"},
+					{Code: "verify.checksum_unverified", Severity: SevWarn,
+						Message: "1 of 1 table differs; the dump and the server are different major versions"},
+				}
+				r.Verification.Checks = append(r.Verification.Checks, Check{
+					ID: "verify.checksums", Title: "Table data matches the source", Status: StatusWarn,
+					Items: []any{ChecksumItem{Table: "public.t", Status: StatusFail}},
+				})
+			},
+			want: "the contents of 3 tables were not proven",
+		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
