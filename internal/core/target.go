@@ -148,6 +148,10 @@ func (d *DockerEngine) Start(ctx context.Context) error {
 		"docker", "run", "-d",
 		"--name", name,
 		"--label", "sparekeydb.run=" + d.RunID,
+		// No network at all. The drill talks to the container only through
+		// docker exec and the read-only dump mount, so the restored data cannot
+		// leave the machine even by accident, and the image cannot phone home.
+		"--network", "none",
 		"-e", "POSTGRES_PASSWORD=" + d.password,
 		"-e", "POSTGRES_DB=postgres",
 		"-v", mountDir + ":/dump:ro",
@@ -311,7 +315,13 @@ func (d *DockerEngine) queryDB(ctx context.Context, db, sql string) (string, err
 		return "", err
 	}
 	if code != 0 {
-		return "", fmt.Errorf("psql failed: %s", strings.TrimSpace(errb.String()))
+		if msg := strings.TrimSpace(errb.String()); msg != "" {
+			return "", fmt.Errorf("psql failed: %s", msg)
+		}
+		if cerr := ctx.Err(); cerr != nil {
+			return "", cerr
+		}
+		return "", fmt.Errorf("psql exited with status %d and printed nothing", code)
 	}
 	return strings.TrimSpace(out.String()), nil
 }
@@ -456,8 +466,28 @@ func (l *LocalEngine) Start(ctx context.Context) error {
 func (l *LocalEngine) Stop(ctx context.Context) error {
 	c, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	_, err := l.queryDSN(c, l.AdminDSN, `DROP DATABASE IF EXISTS "`+l.Database+`"`)
-	return err
+	if l.Database == "" {
+		return nil
+	}
+	// A cancelled drill can leave its own sessions open for a moment, and DROP
+	// DATABASE refuses while any session is connected. Disconnect them, then
+	// retry: cleanup that gives up on the first busy moment leaves a database
+	// behind on the user's server.
+	var lastErr error
+	for attempt := 0; attempt < 10; attempt++ {
+		_, _ = l.queryDSN(c, l.AdminDSN, `SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = '`+l.Database+`' AND pid <> pg_backend_pid()`)
+		if _, err := l.queryDSN(c, l.AdminDSN, `DROP DATABASE IF EXISTS "`+l.Database+`"`); err == nil {
+			return nil
+		} else {
+			lastErr = err
+		}
+		select {
+		case <-c.Done():
+			return lastErr
+		case <-time.After(300 * time.Millisecond):
+		}
+	}
+	return lastErr
 }
 
 func (l *LocalEngine) env() []string {
@@ -475,7 +505,16 @@ func (l *LocalEngine) queryDSN(ctx context.Context, dsn, sql string) (string, er
 		return "", err
 	}
 	if code != 0 {
-		return "", fmt.Errorf("%s", strings.TrimSpace(errb.String()))
+		// Never hand back an empty message: a killed client prints nothing, and
+		// "cannot connect to ...: " with nothing after it tells the reader
+		// nothing at all.
+		if msg := strings.TrimSpace(errb.String()); msg != "" {
+			return "", fmt.Errorf("%s", msg)
+		}
+		if cerr := ctx.Err(); cerr != nil {
+			return "", cerr
+		}
+		return "", fmt.Errorf("psql exited with status %d and printed nothing", code)
 	}
 	return strings.TrimSpace(out.String()), nil
 }

@@ -3,6 +3,7 @@ package core
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -34,7 +35,7 @@ type Options struct {
 	Logf            func(format string, a ...any)
 }
 
-const ToolVersion = "0.1.0"
+const ToolVersion = "0.1.1"
 
 type drill struct {
 	rep      *Report
@@ -201,6 +202,19 @@ func (d *drill) execute(ctx context.Context) {
 	if serr != nil {
 		msg := serr.Error()
 		lower := strings.ToLower(msg)
+		if isToolMissing(msg) {
+			// The dump is not the problem: the client that reads it is absent.
+			// Saying "the dump could not be read to the end" here would send the
+			// reader to the wrong place entirely.
+			rep.AddReason("environment.tool_missing", SevError,
+				"pg_restore is not installed, or not on PATH", msg, "dump.stream", "")
+			rep.Restore.Status = RestoreNotRun
+			rep.Restore.ExitCode = -1
+			rep.Restore.Errors = []RestoreError{}
+			rep.Verification.Checks = skippedChecks("the restore was not attempted: pg_restore is not available")
+			summarize(rep)
+			return
+		}
 		if strings.Contains(lower, "unsupported version") {
 			rep.AddReason("version.pg_restore_too_old", SevError,
 				"the pg_restore available here cannot read this dump's archive version", msg, "dump.stream", "")
@@ -239,7 +253,7 @@ func (d *drill) execute(ctx context.Context) {
 	if d.opts.ManifestPath != "" {
 		m, err := LoadManifest(d.opts.ManifestPath)
 		if err != nil {
-			rep.AddReason("internal.error", SevError, "the manifest could not be read", err.Error(), "manifest", "")
+			rep.AddReason("manifest.invalid", SevError, "the manifest cannot be used", err.Error(), "manifest", "")
 			return
 		}
 		d.manifest = m
@@ -312,7 +326,12 @@ func (d *drill) execute(ctx context.Context) {
 		rep.Notes = append(rep.Notes, "ownership and ACLs were not restored (--no-owner --no-acl); pass --preserve-owner to include them")
 	}
 	if rerr != nil {
-		rep.AddReason("internal.error", SevError, "the restore process could not be run", rerr.Error(), "restore", "")
+		code := "internal.error"
+		msg := "the restore process could not be run"
+		if isToolMissing(rerr.Error()) {
+			code, msg = "environment.tool_missing", "pg_restore is not installed, or not on PATH"
+		}
+		rep.AddReason(code, SevError, msg, rerr.Error(), "restore", "")
 	}
 
 	errs, warnings := ParseRestoreStderr(outcome.Stderr, d.ignores)
@@ -347,7 +366,7 @@ func (d *drill) execute(ctx context.Context) {
 		// pg_restore exits 1 when it logged errors, even ignored ones.
 		rep.Restore.Status = RestoreErrorsIgnored
 		rep.Notes = append(rep.Notes, fmt.Sprintf("%d %s ignored by the ignore list", ignored, plural(ignored, "error was", "errors were")))
-	case outcome.ExitCode != 0:
+	case outcome.ExitCode > 0:
 		rep.Restore.Status = RestoreFailed
 		rep.AddReason("restore.exit_nonzero", SevFail,
 			fmt.Sprintf("the restore exited with status %d and printed no parsable error", outcome.ExitCode),
@@ -519,7 +538,15 @@ func (d *drill) startEngine(ctx context.Context) error {
 		}
 		d.eng = eng
 		if err := eng.Start(ctx); err != nil {
-			d.rep.AddReason("environment.target_timeout", SevError, "the local target could not be reached", err.Error(), "target.start", "")
+			if isToolMissing(err.Error()) {
+				d.rep.AddReason("environment.tool_missing", SevError, "psql is not installed, or not on PATH", err.Error(), "target.start", "")
+				return err
+			}
+			msg := "the local target could not be reached"
+			if errors.Is(err, context.DeadlineExceeded) || strings.Contains(strings.ToLower(err.Error()), "deadline exceeded") {
+				msg = "the drill timed out before the local target answered"
+			}
+			d.rep.AddReason("environment.target_timeout", SevError, msg, err.Error(), "target.start", "")
 			return err
 		}
 		if v, err := pgRestoreVersion(); err == nil {
@@ -604,7 +631,7 @@ func (d *drill) checksumPlan(stats *StreamStats, dumpMajor, serverMajor int) ([]
 			out = kept
 		}
 		if len(out) > 0 {
-			d.rep.Notes = append(d.rep.Notes, fmt.Sprintf("checksums compare %d tables against the manifest's digests", len(out)))
+			d.rep.Notes = append(d.rep.Notes, "checksums compare "+countPhrase(len(out), "table", "tables")+" against the manifest's digests")
 		}
 		return out, cross
 	}
@@ -640,7 +667,7 @@ func (d *drill) checksumPlan(stats *StreamStats, dumpMajor, serverMajor int) ([]
 		out = append(out, c.table)
 	}
 	if len(out) > 0 {
-		d.rep.Notes = append(d.rep.Notes, fmt.Sprintf("checksums cover %d sampled tables: %s", len(out), strings.Join(out, ", ")))
+		d.rep.Notes = append(d.rep.Notes, "checksums cover "+countPhrase(len(out), "sampled table", "sampled tables")+": "+strings.Join(out, ", "))
 	}
 	return out, cross
 }
@@ -660,10 +687,10 @@ func skippedChecks(detail string) []Check {
 	ids := []struct{ id, title string }{
 		{"verify.connect", "The restored database accepts queries"},
 		{"verify.version", "Dump version is compatible with the restore server"},
-		{"verify.tables", "Every table in the dump exists after restore"},
+		{"verify.tables", "Every table the dump had exists after restore"},
 		{"verify.rowcounts", "Row counts match the dump"},
 		{"verify.sequences", "Sequence positions match the dump"},
-		{"verify.extensions", "Every extension in the dump is installed"},
+		{"verify.extensions", "Every extension the dump had is installed"},
 		{"verify.checksums", "Table data matches the dump"},
 		{"verify.constraints", "Constraints and indexes are valid after restore"},
 		{"verify.completeness", "The dump held everything the source database had"},
@@ -788,6 +815,14 @@ func firstObject(errs []RestoreError) string {
 	return ""
 }
 
+// isToolMissing reports whether the client binary itself could not be started,
+// as opposed to the dump or the server being wrong.
+func isToolMissing(msg string) bool {
+	lower := strings.ToLower(msg)
+	return strings.Contains(lower, "executable file not found") ||
+		strings.Contains(lower, "no such file or directory") && strings.Contains(lower, "exec")
+}
+
 // isPullFailure reports whether docker could not get the image at all, as
 // opposed to getting it and failing to start a server from it.
 func isPullFailure(msg string) bool {
@@ -832,18 +867,27 @@ func WriteReports(rep *Report, jsonPath, htmlPath string) error {
 	if htmlPath == "" {
 		htmlPath = strings.TrimSuffix(jsonPath, filepath.Ext(jsonPath)) + ".html"
 	}
-	rep.Artifacts.JSON = jsonPath
-	rep.Artifacts.HTML = htmlPath
+	// The paths belong in the report the moment it is written, so the file on
+	// disk and the JSON embedded in the page are the same document. A path is
+	// cleared again only if writing it failed, so a summary never points at a
+	// path that was never written.
+	rep.Artifacts = Artifacts{JSON: jsonPath, HTML: htmlPath}
 	b, err := json.MarshalIndent(rep, "", "  ")
 	if err != nil {
 		return err
 	}
 	if err := os.WriteFile(jsonPath, append(b, '\n'), 0o644); err != nil {
+		rep.Artifacts.JSON = ""
 		return err
 	}
 	html, err := RenderHTML(rep)
 	if err != nil {
+		rep.Artifacts.HTML = ""
 		return err
 	}
-	return os.WriteFile(htmlPath, []byte(html), 0o644)
+	if err := os.WriteFile(htmlPath, []byte(html), 0o644); err != nil {
+		rep.Artifacts.HTML = ""
+		return err
+	}
+	return nil
 }

@@ -36,6 +36,9 @@ func DetectFormat(path string) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	if !st.IsDir() && st.Size() == 0 {
+		return "", fmt.Errorf("%s is empty", path)
+	}
 	if st.IsDir() {
 		if _, err := os.Stat(filepath.Join(path, "toc.dat")); err == nil {
 			return "directory", nil
@@ -137,8 +140,8 @@ func hashDir(dir string) (string, int64, error) {
 		if err != nil {
 			return err
 		}
-		defer f.Close()
 		n, err := io.Copy(h, f)
+		f.Close()
 		total += n
 		return err
 	})

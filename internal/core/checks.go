@@ -38,16 +38,105 @@ const qTables = `SELECT n.nspname||'.'||c.relname FROM pg_class c JOIN pg_namesp
 	`WHERE c.relkind IN ('r','p') AND n.nspname NOT IN ('pg_catalog','information_schema') ` +
 	`AND n.nspname NOT LIKE 'pg_toast%' ORDER BY 1`
 
-const qRowCounts = `SELECT n.nspname||'.'||c.relname||E'\t'||` +
-	`(xpath('/row/c/text()', query_to_xml(format('SELECT count(*) AS c FROM %I.%I', n.nspname, c.relname), false, true, '')))[1]::text ` +
+// qCountableTables lists every ordinary table twice: once as an identifier that
+// can be pasted into a query, once as the plain name the report uses.
+//
+// Counting used to go through query_to_xml, which needs a server built with
+// libxml. libxml is optional in PostgreSQL, so on a server without it the count
+// query failed and the check was skipped -- and a drill whose row counts were
+// never taken still came out PASS. Counting is now generated SQL, which every
+// server can run.
+const qCountableTables = `SELECT format('%I.%I', n.nspname, c.relname)||E'\t'||(n.nspname||'.'||c.relname) ` +
 	`FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace ` +
 	`WHERE c.relkind='r' AND n.nspname NOT IN ('pg_catalog','information_schema') ` +
 	`AND n.nspname NOT LIKE 'pg_toast%' ORDER BY 1`
 
+// countedTable is one table the server can count.
+type countedTable struct {
+	ident string // schema.table, quoted where PostgreSQL needs it
+	name  string // schema.table, as the report and the manifest write it
+}
+
+// queryFunc runs one statement and returns its tab-separated text. The restored
+// database and the capture source answer the same questions through different
+// engines, so the counting helpers take a query instead of an engine.
+type queryFunc func(sql string) (string, error)
+
+// countableTables asks the restored database which tables it holds.
+func countableTables(ctx context.Context, eng Engine) ([]countedTable, error) {
+	return countableTablesWith(func(sql string) (string, error) { return eng.Query(ctx, sql) })
+}
+
+func countableTablesWith(query queryFunc) ([]countedTable, error) {
+	out, err := query(qCountableTables)
+	if err != nil {
+		return nil, err
+	}
+	var tables []countedTable
+	for _, line := range splitLines(out) {
+		parts := strings.SplitN(line, "\t", 2)
+		if len(parts) != 2 {
+			continue
+		}
+		tables = append(tables, countedTable{ident: parts[0], name: stripQuotes(parts[1])})
+	}
+	return tables, nil
+}
+
+// countsQuery builds one statement that counts every table in a single round
+// trip. The first column is the index into tables, so the answer is matched by
+// position instead of by name and does not depend on row order. Both columns go
+// out as one tab-separated text value, because psql prints two columns with a
+// pipe and every parser here reads tabs.
+func countsQuery(tables []countedTable) string {
+	var b strings.Builder
+	for i, t := range tables {
+		if i > 0 {
+			b.WriteString(" UNION ALL ")
+		}
+		fmt.Fprintf(&b, "SELECT %d::text||E'\\t'||count(*)::text FROM %s", i, t.ident)
+	}
+	return b.String()
+}
+
+// countRows returns exact row counts keyed by the plain table name.
+func countRows(ctx context.Context, eng Engine, tables []countedTable) (map[string]int64, error) {
+	return countRowsWith(func(sql string) (string, error) { return eng.Query(ctx, sql) }, tables)
+}
+
+func countRowsWith(query queryFunc, tables []countedTable) (map[string]int64, error) {
+	counts := make(map[string]int64, len(tables))
+	if len(tables) == 0 {
+		return counts, nil
+	}
+	out, err := query(countsQuery(tables))
+	if err != nil {
+		return nil, err
+	}
+	for _, line := range splitLines(out) {
+		parts := strings.SplitN(line, "\t", 2)
+		if len(parts) != 2 {
+			continue
+		}
+		idx, err := strconv.Atoi(strings.TrimSpace(parts[0]))
+		if err != nil || idx < 0 || idx >= len(tables) {
+			continue
+		}
+		n, err := strconv.ParseInt(strings.TrimSpace(parts[1]), 10, 64)
+		if err != nil {
+			continue
+		}
+		counts[tables[idx].name] = n
+	}
+	return counts, nil
+}
+
 const qSequences = `SELECT format('%I.%I', schemaname, sequencename)||E'\t'||COALESCE(last_value,0) FROM pg_sequences ORDER BY 1`
 
-const qSeqOwners = `SELECT format('%I.%I', sn.nspname, s.relname)||E'\t'||format('%I.%I', tn.nspname, t.relname)||E'\t'||` +
-	`COALESCE((xpath('/row/m/text()', query_to_xml(format('SELECT max(%I) AS m FROM %I.%I', a.attname, tn.nspname, t.relname), false, true, '')))[1]::text,'') ` +
+// qSeqOwners names, for every sequence, the table and column it belongs to.
+// The owning table's max value is asked for separately, as generated SQL: the
+// query_to_xml version needed libxml and failed on servers built without it.
+const qSeqOwners = `SELECT format('%I.%I', sn.nspname, s.relname)||E'\t'||format('%I.%I', tn.nspname, t.relname)||E'\t'||format('%I', a.attname) ` +
 	`FROM pg_class s JOIN pg_namespace sn ON sn.oid=s.relnamespace ` +
 	`JOIN pg_depend d ON d.objid=s.oid AND d.classid='pg_class'::regclass AND d.refclassid='pg_class'::regclass AND d.deptype IN ('a','i') ` +
 	`JOIN pg_class t ON t.oid=d.refobjid JOIN pg_namespace tn ON tn.oid=t.relnamespace ` +
@@ -248,7 +337,9 @@ func (c *Checker) checkTables(ctx context.Context) (Check, []Reason) {
 	switch {
 	case len(missing) > 0:
 		ch.Status = StatusFail
-		ch.Detail = fmt.Sprintf("%d of %d tables from %s are missing after restore", len(missing), len(expected), c.ref())
+		ch.Detail = fmt.Sprintf("%d of %d %s from %s %s missing after restore",
+			len(missing), len(expected), plural(len(expected), "table", "tables"), c.ref(),
+			plural(len(missing), "is", "are"))
 		reasons = append(reasons, Reason{Code: "verify.table_missing", Severity: SevFail,
 			Message: ch.Detail, Detail: strings.Join(missing, ", "), Check: ch.ID, Object: strings.Join(missing, ", ")})
 		reasons = append(reasons, Reason{Code: "verify.table_count_mismatch", Severity: SevFail,
@@ -256,51 +347,82 @@ func (c *Checker) checkTables(ctx context.Context) (Check, []Reason) {
 			Detail:  "", Check: ch.ID})
 	case len(extra) > 0:
 		ch.Status = StatusWarn
-		ch.Detail = fmt.Sprintf("%d tables are in the restored database but not in %s", len(extra), c.ref())
+		ch.Detail = fmt.Sprintf("%d %s in the restored database but not in %s",
+			len(extra), plural(len(extra), "table is", "tables are"), c.ref())
 	default:
 		ch.Status = StatusPass
-		ch.Detail = fmt.Sprintf("all %d tables from %s are present", len(expected), c.ref())
+		ch.Detail = fmt.Sprintf("%s%d %s from %s %s present", allPrefix(len(expected)),
+			len(expected), plural(len(expected), "table", "tables"), c.ref(),
+			plural(len(expected), "is", "are"))
 	}
 	return ch, reasons
 }
 
 func (c *Checker) checkRowCounts(ctx context.Context) (Check, []Reason) {
-	ch := newCheck("verify.rowcounts", "Row counts match "+c.ref())
 	t0 := time.Now()
-	out, err := c.Eng.Query(ctx, qRowCounts)
+	ch, reasons := c.checkRowCountsInner(ctx)
 	ch.DurationMS = time.Since(t0).Milliseconds()
+	return ch, reasons
+}
+
+func (c *Checker) checkRowCountsInner(ctx context.Context) (Check, []Reason) {
+	ch := newCheck("verify.rowcounts", "Row counts match "+c.ref())
+	ch.Expected = int64(0)
+	ch.Actual = int64(0)
+	ch.Unit = "rows"
+	if len(c.Exp.RowsByTable) == 0 {
+		// Nothing to count is not a check that could not run: the source the
+		// dump is compared against held no tables with data.
+		ch.Status = StatusPass
+		ch.Detail = c.ref() + " lists no tables to count"
+		return ch, nil
+	}
+
+	tables, err := countableTables(ctx, c.Eng)
+	if err != nil {
+		ch.Status = StatusSkip
+		ch.Detail = "could not list the restored database's tables: " + err.Error()
+		return ch, nil
+	}
+
+	// Only the tables the expectations name are counted, and only when the
+	// restored database actually has them: a missing table is verify.tables' job.
+	expected := map[string]bool{}
+	for table := range c.Exp.RowsByTable {
+		expected[stripQuotes(table)] = true
+	}
+	var want []countedTable
+	for _, t := range tables {
+		if expected[t.name] {
+			want = append(want, t)
+		}
+	}
+	if len(want) == 0 {
+		ch.Status = StatusSkip
+		ch.Detail = "no table could be compared: the restored database has none of the " + c.ref() + "'s tables"
+		return ch, nil
+	}
+	actual, err := countRows(ctx, c.Eng, want)
 	if err != nil {
 		ch.Status = StatusSkip
 		ch.Detail = "could not count rows in the restored database: " + err.Error()
 		return ch, nil
 	}
-	actual := map[string]int64{}
-	for _, line := range splitLines(out) {
-		parts := strings.SplitN(line, "\t", 2)
-		if len(parts) != 2 {
-			continue
-		}
-		n, err := strconv.ParseInt(strings.TrimSpace(parts[1]), 10, 64)
-		if err != nil {
-			continue
-		}
-		actual[stripQuotes(parts[0])] = n
-	}
 
 	var mismatches []RowCountItem
 	var expTotal, actTotal int64
 	compared := 0
-	for table, want := range c.Exp.RowsByTable {
+	for table, wantN := range c.Exp.RowsByTable {
 		got, ok := actual[stripQuotes(table)]
 		if !ok {
 			continue // absence is verify.tables' job
 		}
 		compared++
-		expTotal += want
+		expTotal += wantN
 		actTotal += got
-		if want != got {
+		if wantN != got {
 			mismatches = append(mismatches, RowCountItem{
-				Table: table, Expected: want, Actual: got, Delta: got - want, Status: StatusFail,
+				Table: table, Expected: wantN, Actual: got, Delta: got - wantN, Status: StatusFail,
 			})
 		}
 	}
@@ -310,22 +432,19 @@ func (c *Checker) checkRowCounts(ctx context.Context) (Check, []Reason) {
 
 	ch.Expected = expTotal
 	ch.Actual = actTotal
-	ch.Unit = "rows"
 	for _, m := range mismatches {
 		ch.Items = append(ch.Items, m)
 	}
-	if compared == 0 {
-		ch.Status = StatusSkip
-		ch.Detail = "no table could be compared, the restored database has none of the dump's tables"
-		return ch, nil
-	}
 	if len(mismatches) == 0 {
 		ch.Status = StatusPass
-		ch.Detail = fmt.Sprintf("all %d tables match %s row for row (%d rows)", compared, c.ref(), expTotal)
+		ch.Detail = fmt.Sprintf("%s%d %s %s %s row for row (%d %s)", allPrefix(compared),
+			compared, plural(compared, "table", "tables"), plural(compared, "matches", "match"), c.ref(),
+			expTotal, plural(int(expTotal), "row", "rows"))
 		return ch, nil
 	}
 	ch.Status = StatusFail
-	ch.Detail = fmt.Sprintf("%d of %d tables %s a different row count than %s", len(mismatches), compared, haveHas(len(mismatches)), c.ref())
+	ch.Detail = fmt.Sprintf("%d of %d %s %s a different row count than %s",
+		len(mismatches), compared, plural(compared, "table", "tables"), haveHas(len(mismatches)), c.ref())
 	var bits []string
 	for _, m := range mismatches {
 		bits = append(bits, fmt.Sprintf("%s %d vs %d", m.Table, m.Expected, m.Actual))
@@ -361,15 +480,46 @@ func (c *Checker) checkSequences(ctx context.Context) (Check, []Reason) {
 	owner := map[string]string{}
 	tableMax := map[string]int64{}
 	if out2, err := c.Eng.Query(ctx, qSeqOwners); err == nil {
+		type owned struct{ seq, table, column string }
+		var rows []owned
 		for _, line := range splitLines(out2) {
 			parts := strings.Split(line, "\t")
-			if len(parts) < 2 {
+			if len(parts) < 3 {
 				continue
 			}
-			owner[stripQuotes(parts[0])] = parts[1]
-			if len(parts) > 2 && parts[2] != "" {
-				if n, err := strconv.ParseInt(strings.TrimSpace(parts[2]), 10, 64); err == nil {
-					tableMax[stripQuotes(parts[0])] = n
+			seq := stripQuotes(parts[0])
+			owner[seq] = parts[1]
+			rows = append(rows, owned{seq: seq, table: parts[1], column: parts[2]})
+		}
+		// One query for every owning table's max, so the check still works on a
+		// server without libxml. A column type with no max aggregate fails the
+		// whole statement, which leaves tableMax empty and the position check
+		// comparing against the manifest alone.
+		if len(rows) > 0 {
+			var b strings.Builder
+			for i, r := range rows {
+				if i > 0 {
+					b.WriteString(" UNION ALL ")
+				}
+				fmt.Fprintf(&b, "SELECT %d::text||E'\\t'||coalesce(max(%s)::text,'') FROM %s", i, r.column, r.table)
+			}
+			if out3, err := c.Eng.Query(ctx, b.String()); err == nil {
+				for _, line := range splitLines(out3) {
+					parts := strings.SplitN(line, "\t", 2)
+					if len(parts) != 2 {
+						continue
+					}
+					idx, err := strconv.Atoi(strings.TrimSpace(parts[0]))
+					if err != nil || idx < 0 || idx >= len(rows) {
+						continue
+					}
+					v := strings.TrimSpace(parts[1])
+					if v == "" {
+						continue
+					}
+					if n, err := strconv.ParseInt(v, 10, 64); err == nil {
+						tableMax[rows[idx].seq] = n
+					}
 				}
 			}
 		}
@@ -416,11 +566,14 @@ func (c *Checker) checkSequences(ctx context.Context) (Check, []Reason) {
 	}
 	if fails == 0 {
 		ch.Status = StatusPass
-		ch.Detail = fmt.Sprintf("all %d sequence positions match %s", len(items), c.ref())
+		ch.Detail = fmt.Sprintf("%s%d sequence %s %s %s", allPrefix(len(items)),
+			len(items), plural(len(items), "position", "positions"),
+			plural(len(items), "matches", "match"), c.ref())
 		return ch, nil
 	}
 	ch.Status = StatusFail
-	ch.Detail = fmt.Sprintf("%d of %d sequences are behind", fails, len(items))
+	ch.Detail = fmt.Sprintf("%d of %d %s %s behind", fails, len(items),
+		plural(len(items), "sequence", "sequences"), plural(fails, "is", "are"))
 	var bits []string
 	for _, it := range items {
 		if it.Status != StatusFail {
@@ -519,7 +672,8 @@ func (c *Checker) checkChecksumsInner(ctx context.Context) (Check, []Reason) {
 		items = append(items, it)
 	}
 	ch.Expected = "sha256 of sorted COPY rows"
-	ch.Actual = fmt.Sprintf("%d of %d tables match", len(items)-len(bad), len(items))
+	ch.Actual = fmt.Sprintf("%d of %d %s %s", len(items)-len(bad), len(items),
+		plural(len(items), "table", "tables"), plural(len(items)-len(bad), "matches", "match"))
 	for _, it := range items {
 		if it.Status != StatusPass {
 			ch.Items = append(ch.Items, it)
@@ -532,16 +686,19 @@ func (c *Checker) checkChecksumsInner(ctx context.Context) (Check, []Reason) {
 	}
 	if len(bad) == 0 {
 		ch.Status = StatusPass
-		ch.Detail = fmt.Sprintf("%d %s match the %s byte for byte", len(items), plural(len(items), "table", "tables"), c.dataReference())
+		ch.Detail = fmt.Sprintf("%d %s %s the %s byte for byte", len(items),
+			plural(len(items), "table", "tables"), plural(len(items), "matches", "match"), c.dataReference())
 		return ch, nil
 	}
 	if c.CrossVersion {
 		ch.Status = StatusWarn
-		ch.Detail = fmt.Sprintf("%d of %d tables differ; the dump and the server are different major versions, so type formatting can differ", len(bad), len(items))
+		ch.Detail = fmt.Sprintf("%d of %d %s %s; the dump and the server are different major versions, so type formatting can differ",
+			len(bad), len(items), plural(len(items), "table", "tables"), plural(len(bad), "differs", "differ"))
 		return ch, nil
 	}
 	ch.Status = StatusFail
-	ch.Detail = fmt.Sprintf("%d of %d tables %s different data than %s", len(bad), len(items), haveHas(len(bad)), c.ref())
+	ch.Detail = fmt.Sprintf("%d of %d %s %s different data than %s",
+		len(bad), len(items), plural(len(items), "table", "tables"), haveHas(len(bad)), c.ref())
 	return ch, []Reason{{Code: "verify.checksum_mismatch", Severity: SevFail,
 		Message: ch.Detail, Detail: strings.Join(bad, ", "), Check: ch.ID, Object: strings.Join(bad, ", ")}}
 }
@@ -596,11 +753,14 @@ func (c *Checker) checkConstraintsInner(ctx context.Context) (Check, []Reason) {
 
 	expected := "0 invalid"
 	if c.TOC != nil {
-		expected = fmt.Sprintf("0 invalid, %d indexes and %d constraints present",
-			len(c.TOC.IndexNames), len(c.TOC.ConstraintNames))
+		expected = fmt.Sprintf("0 invalid, %s and %s present",
+			countPhrase(len(c.TOC.IndexNames), "index", "indexes"),
+			countPhrase(len(c.TOC.ConstraintNames), "constraint", "constraints"))
 	}
-	actual := fmt.Sprintf("%d invalid indexes, %d unvalidated constraints, %d missing",
-		badIdx, badCon, len(missing))
+	actual := fmt.Sprintf("%s, %s, %d missing",
+		countPhrase(int(badIdx), "invalid index", "invalid indexes"),
+		countPhrase(int(badCon), "unvalidated constraint", "unvalidated constraints"),
+		len(missing))
 	ch.Expected = expected
 	ch.Actual = actual
 
@@ -615,9 +775,9 @@ func (c *Checker) checkConstraintsInner(ctx context.Context) (Check, []Reason) {
 		ch.Detail = fmt.Sprintf("%d %s in the dump did not land: %s",
 			len(missing), plural(len(missing), "index or constraint", "indexes or constraints"), strings.Join(missing, ", "))
 	case badIdx > 0:
-		ch.Detail = fmt.Sprintf("%d indexes are marked invalid", badIdx)
+		ch.Detail = fmt.Sprintf("%d %s marked invalid", badIdx, plural(int(badIdx), "index is", "indexes are"))
 	default:
-		ch.Detail = fmt.Sprintf("%d constraints are not validated", badCon)
+		ch.Detail = fmt.Sprintf("%d %s not validated", badCon, plural(int(badCon), "constraint is", "constraints are"))
 	}
 	return ch, []Reason{{Code: "verify.constraints_invalid", Severity: SevFail,
 		Message: "the restored database is missing indexes or constraints the dump contains",
@@ -641,12 +801,14 @@ func (c *Checker) checkCompleteness(ctx context.Context) (Check, []Reason) {
 
 	m := c.Manifest
 	ch.Expected = "manifest captured " + orDash(m.CapturedAt)
-	ch.Actual = fmt.Sprintf("%d tables, %d rows, %d sequences",
-		len(m.Tables), m.RowsTotal, len(m.Sequences))
+	ch.Actual = fmt.Sprintf("%s, %s, %s",
+		countPhrase(len(m.Tables), "table", "tables"),
+		countPhrase(int(m.RowsTotal), "row", "rows"),
+		countPhrase(len(m.Sequences), "sequence", "sequences"))
 	ch.Detail = fmt.Sprintf("the restored database matches a manifest taken on %s at %s",
 		orDash(m.Source.Database), orDash(m.CapturedAt))
 	if len(m.Digests) > 0 {
-		ch.Detail += fmt.Sprintf(", with data digests on %d tables", len(m.Digests))
+		ch.Detail += ", with data digests on " + countPhrase(len(m.Digests), "table", "tables")
 	}
 	ch.Status = StatusPass
 
@@ -749,6 +911,15 @@ func splitLines(s string) []string {
 }
 
 func stripQuotes(s string) string { return strings.ReplaceAll(s, "\"", "") }
+
+// allPrefix keeps the "all" only where it reads true: "all 5 tables" but not
+// "all 1 table".
+func allPrefix(n int) string {
+	if n > 1 {
+		return "all "
+	}
+	return ""
+}
 
 func haveHas(n int) string {
 	if n == 1 {

@@ -272,11 +272,37 @@ func (r *Report) Finalize() {
 	case r.HasSeverity(SevFail):
 		r.Run.Result = ResultFail
 		r.Run.ExitCode = 1
-	case r.Run.Completeness == CompletenessUnverified:
+	case r.Run.Completeness == CompletenessUnverified, len(r.skippedCoreChecks()) > 0:
+		// Either nothing proved the dump was complete, or a check that the
+		// verdict rests on could not run. Both are "restored, not proven", and
+		// neither is allowed to read as PASS.
 		r.Run.Result = ResultPassUnverified
 		r.Run.ExitCode = 3
 	default:
 		r.Run.Result = ResultPass
 		r.Run.ExitCode = 0
 	}
+}
+
+// coreCheckIDs are the checks that only skip when the tool could not read the
+// restored database. The other checks skip by configuration -- no extensions in
+// the source, no sequences to compare, checksums turned off -- and a skip there
+// says nothing about whether the drill ran.
+var coreCheckIDs = map[string]bool{
+	"verify.connect":     true,
+	"verify.tables":      true,
+	"verify.rowcounts":   true,
+	"verify.constraints": true,
+}
+
+// skippedCoreChecks names the core checks that did not run, with the reason each
+// gave, so the report can say what is missing instead of printing a green light.
+func (r *Report) skippedCoreChecks() []string {
+	var out []string
+	for _, c := range r.Verification.Checks {
+		if c.Status == StatusSkip && coreCheckIDs[c.ID] {
+			out = append(out, c.ID+": "+c.Detail)
+		}
+	}
+	return out
 }

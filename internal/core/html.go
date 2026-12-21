@@ -45,7 +45,7 @@ func RenderHTML(rep *Report) (string, error) {
 		RestoreMS:    humanMS(rep.Timing.RestoreMS),
 		VerifyMS:     humanMS(rep.Timing.VerifyMS),
 		TotalMS:      humanMS(rep.Timing.TotalMS),
-		StartupMS:    humanMS(rep.Target.StartupMS),
+		StartupMS:    startupText(rep),
 		SizeHuman:    humanBytes(rep.Dump.SizeBytes),
 		Warnings:     rep.Restore.WarningsTotal,
 	}
@@ -63,9 +63,13 @@ func RenderHTML(rep *Report) (string, error) {
 	if i := strings.LastIndexAny(fileName, "/\\"); i >= 0 {
 		fileName = fileName[i+1:]
 	}
+	skipped := rep.skippedCoreChecks()
 	switch {
 	case firstFailure(rep) != nil:
 		v.Headline = firstFailure(rep).Message
+	case rep.Run.Result == ResultPassUnverified && len(skipped) > 0:
+		v.Headline = fmt.Sprintf("%s restored in %s, but %d %s could not run, so the backup is not proven",
+			fileName, v.RestoreMS, len(skipped), plural(len(skipped), "check", "checks"))
 	case rep.Run.Result == ResultPassUnverified:
 		v.Headline = fmt.Sprintf("%s restored in %s, but completeness is unverified", fileName, v.RestoreMS)
 	default:
@@ -73,7 +77,7 @@ func RenderHTML(rep *Report) (string, error) {
 	}
 	completeness := "completeness verified against the manifest"
 	if rep.Run.Completeness != CompletenessVerified {
-		completeness = "completeness unverified: no manifest"
+		completeness = "completeness unverified (no manifest)"
 	}
 	v.Subline = fmt.Sprintf("%d %s, %d %s expected, restore %s, verification %s, %s",
 		rep.Dump.Expected.Tables, plural(rep.Dump.Expected.Tables, "table", "tables"),
@@ -87,7 +91,10 @@ func RenderHTML(rep *Report) (string, error) {
 	if rep.Run.Result == ResultError {
 		v.Subline = "the drill stopped before the restore finished, so nothing was verified"
 	}
-	v.Unverified = rep.Run.Result == ResultPassUnverified
+	// The completeness advice only makes sense when completeness is what is
+	// missing. A drill that stepped down because a check could not run says so
+	// in the headline instead.
+	v.Unverified = rep.Run.Result == ResultPassUnverified && rep.Run.Completeness != CompletenessVerified
 	v.HasErrors = len(rep.Restore.Errors) > 0
 
 	tmpl, err := template.New("report").Funcs(template.FuncMap{
@@ -185,6 +192,15 @@ func targetLine(rep *Report) string {
 // number and the noun separately.
 func countPhrase(n int, one, many string) string {
 	return fmt.Sprintf("%d %s", n, plural(n, one, many))
+}
+
+// startupText says what target.startup_ms means for this run. A drill that never
+// reached the target has no startup to report, and "0 ms" would read as instant.
+func startupText(rep *Report) string {
+	if rep.Restore.Status == RestoreNotRun && rep.Target.StartupMS == 0 {
+		return "not recorded"
+	}
+	return humanMS(rep.Target.StartupMS)
 }
 
 func statusClass(s string) string {
@@ -310,60 +326,62 @@ const reportTemplate = `<!DOCTYPE html>
 <title>SpareKeyDB report {{.Rep.Run.ID}}</title>
 <style>
 :root{
-  --ink:#16181d; --muted:#5f6672; --line:#e2e5ea; --bg:#ffffff; --panel:#f7f8fa;
-  --pass:#1a7f45; --pass-bg:#e6f4ec; --fail:#b42318; --fail-bg:#fdecea;
-  --warn:#8a5300; --warn-bg:#fdf3e0; --skip:#5f6672; --skip-bg:#eef0f3;
+  --bg:#0d1117; --surface:#161b22; --surface2:#1c2330; --line:#2a3242;
+  --ink:#e6edf3; --muted:#8b98a9;
+  --pass:#3fb950; --pass-bg:#0f2c1a; --fail:#f85149; --fail-bg:#33151a;
+  --warn:#d29922; --warn-bg:#33270e; --accent:#58a6ff; --unverified-bg:#12283d;
+  --skip:#8b98a9; --skip-bg:#1c2330;
 }
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
-.wrap{max-width:1040px;margin:0 auto;padding:28px 20px 64px}
+.wrap{max-width:880px;margin:0 auto;padding:24px 16px 40px}
 code,.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px}
-h1{font-size:19px;margin:0 0 2px;letter-spacing:-.01em}
-h2{font-size:14px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:34px 0 10px}
-.banner{border-radius:10px;padding:18px 20px;margin-bottom:6px;border:1px solid var(--line)}
-.banner .verdict{font-size:13px;font-weight:700;letter-spacing:.08em;display:inline-block;padding:3px 10px;border-radius:999px;margin-bottom:10px}
-.banner .headline{font-size:19px;font-weight:600;margin:0 0 4px;line-height:1.35}
-.banner .sub{color:var(--muted);font-size:13.5px}
-.banner.pass{background:var(--pass-bg);border-color:#bfe3cd}
-.banner.pass .verdict{background:var(--pass);color:#fff}
-.banner.fail{background:var(--fail-bg);border-color:#f6c9c3}
-.banner.fail .verdict{background:var(--fail);color:#fff}
-.banner.error{background:var(--warn-bg);border-color:#f0dcb4}
-.banner.unverified{background:#f4f6f9;border-color:#d5dae2}
-.banner.unverified .verdict{background:#3b4453;color:#fff}
-.banner.error .verdict{background:var(--warn);color:#fff}
-.reasons{margin:14px 0 0}
-.reason{border:1px solid var(--line);border-left:3px solid var(--fail);border-radius:6px;padding:10px 12px;margin-bottom:8px;background:#fff}
+h2{font-size:15px;text-transform:uppercase;letter-spacing:1.2px;color:var(--muted);margin:28px 0 12px}
+.banner{border-radius:14px;padding:28px 28px 22px;margin-bottom:18px;border:1px solid var(--line)}
+.banner .verdict{font-size:44px;font-weight:800;letter-spacing:.5px;line-height:1.1}
+.banner .headline{font-size:17px;font-weight:600;margin:10px 0 4px;line-height:1.4}
+.banner .sub{color:var(--muted);font-size:14px}
+.banner.pass{background:var(--pass-bg);border-color:var(--pass)}
+.banner.pass .verdict{color:var(--pass)}
+.banner.fail{background:var(--fail-bg);border-color:var(--fail)}
+.banner.fail .verdict{color:var(--fail)}
+.banner.error{background:var(--warn-bg);border-color:var(--warn)}
+.banner.error .verdict{color:var(--warn)}
+.banner.unverified{background:var(--unverified-bg);border-color:var(--accent)}
+.banner.unverified .verdict{color:var(--accent)}
+.reasons{margin:0}
+.reason{border:1px solid var(--line);border-left:3px solid var(--fail);border-radius:10px;padding:12px 14px;margin-bottom:10px;background:var(--surface)}
 .reason.error{border-left-color:var(--warn)}
+.reason.warn{border-left-color:var(--warn)}
 .reason .code{font-family:ui-monospace,monospace;font-size:12px;color:var(--muted)}
 .reason .msg{font-weight:600;margin:2px 0}
 .reason .detail{font-size:13px;color:var(--muted);white-space:pre-wrap}
-.reason.warn{border-left-color:#c8a94a;background:#fffdf5}
 .timing{display:flex;gap:14px;flex-wrap:wrap}
-.tcard{flex:1 1 200px;border:1px solid var(--line);border-radius:8px;padding:14px 16px;background:var(--panel)}
-.tcard .n{font-size:26px;font-weight:650;letter-spacing:-.02em}
-.tcard .l{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
-.tcard.primary{background:#fff;border-color:#cfd5de;box-shadow:inset 0 3px 0 var(--ink)}
-table{width:100%;border-collapse:collapse;font-size:13.5px}
-th{text-align:left;font-weight:600;color:var(--muted);font-size:11.5px;text-transform:uppercase;letter-spacing:.06em;padding:8px 10px;border-bottom:1px solid var(--line)}
-td{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+.tcard{flex:1 1 180px;border:1px solid var(--line);border-radius:12px;padding:16px;background:var(--surface2);text-align:center}
+.tcard .n{font-size:30px;font-weight:700;letter-spacing:-.02em}
+.tcard .l{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:1px}
+.tcard.primary{border-color:var(--accent)}
+.tcard.primary .n{font-size:40px;color:var(--accent)}
+table{width:100%;border-collapse:collapse;font-size:14px;background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+th{text-align:left;font-weight:600;color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.06em;padding:10px 12px;border-bottom:1px solid var(--line)}
+td{padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
 tr:last-child td{border-bottom:none}
-.grid{display:grid;grid-template-columns:190px 1fr;gap:0;border:1px solid var(--line);border-radius:8px;overflow:hidden}
-.grid .k{padding:9px 12px;background:var(--panel);color:var(--muted);font-size:12.5px;border-bottom:1px solid var(--line)}
-.grid .v{padding:9px 12px;border-bottom:1px solid var(--line);word-break:break-word}
+.grid{display:grid;grid-template-columns:190px 1fr;gap:0;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--surface)}
+.grid .k{padding:10px 14px;background:var(--surface2);color:var(--muted);font-size:13px;border-bottom:1px solid var(--line)}
+.grid .v{padding:10px 14px;border-bottom:1px solid var(--line);word-break:break-word}
 .grid .k:last-of-type,.grid .v:last-of-type{border-bottom:none}
-.chip{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.05em;padding:2px 8px;border-radius:999px;text-transform:uppercase}
+.chip{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.05em;padding:2px 9px;border-radius:999px;text-transform:uppercase}
 .st-pass{background:var(--pass-bg);color:var(--pass)}
 .st-fail{background:var(--fail-bg);color:var(--fail)}
 .st-warn{background:var(--warn-bg);color:var(--warn)}
 .st-skip{background:var(--skip-bg);color:var(--skip)}
 details summary{cursor:pointer;color:var(--muted);font-size:12.5px;margin-top:6px}
-.inner{margin-top:8px;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.inner{margin-top:8px;border:1px solid var(--line);border-radius:8px;overflow:hidden}
 .muted{color:var(--muted)}
-.foot{margin-top:40px;padding-top:14px;border-top:1px solid var(--line);font-size:12.5px;color:var(--muted)}
-.foot .cmd{font-family:ui-monospace,monospace;font-size:12px;background:var(--panel);padding:8px 10px;border-radius:6px;margin-top:8px;white-space:pre-wrap;word-break:break-all}
+.foot{margin-top:36px;padding-top:14px;border-top:1px solid var(--line);font-size:12.5px;color:var(--muted)}
+.foot .cmd{font-family:ui-monospace,monospace;font-size:12px;background:var(--surface2);padding:8px 10px;border-radius:8px;margin-top:8px;white-space:pre-wrap;word-break:break-all}
 .err-ignored{opacity:.55}
-.notes{margin:8px 0 0;padding-left:18px;font-size:13px;color:var(--muted)}
+.notes{margin:0;padding-left:18px;font-size:13.5px;color:var(--muted)}
 @media print{.banner{-webkit-print-color-adjust:exact;print-color-adjust:exact}details{display:block}}
 </style>
 </head>
@@ -425,7 +443,7 @@ details summary{cursor:pointer;color:var(--muted);font-size:12.5px;margin-top:6p
         <td><div>{{.Title}}</div>{{if .Detail}}<div class="muted" style="font-size:12.5px">{{.Detail}}</div>{{end}}
           {{if .Items}}
           <details>
-            <summary>{{len .Items}} item(s)</summary>
+            <summary>{{count (len .Items) "item" "items"}}</summary>
             <div class="inner">
               <table>
                 <thead><tr>{{range itemHead .Items}}<th>{{.}}</th>{{end}}</tr></thead>

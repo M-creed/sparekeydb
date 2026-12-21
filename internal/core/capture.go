@@ -96,20 +96,23 @@ func Capture(ctx context.Context, dsn string, opts CaptureOptions) (*Manifest, e
 	m.Tables = splitLines(out)
 
 	logf("counting rows")
-	out, err = eng.queryDSN(ctx, dsn, qRowCounts)
+	// The source is read through the DSN itself: the engine's own Query talks to
+	// a scratch database that only a restore creates.
+	query := func(sql string) (string, error) { return eng.queryDSN(ctx, dsn, sql) }
+	tables, err := countableTablesWith(query)
 	if err != nil {
 		return nil, err
 	}
-	for _, line := range splitLines(out) {
-		parts := strings.SplitN(line, "\t", 2)
-		if len(parts) != 2 {
+	counts, err := countRowsWith(query, tables)
+	if err != nil {
+		return nil, err
+	}
+	for _, t := range tables {
+		n, ok := counts[t.name]
+		if !ok {
 			continue
 		}
-		var n int64
-		if _, err := fmt.Sscanf(strings.TrimSpace(parts[1]), "%d", &n); err != nil {
-			continue
-		}
-		m.RowsByTable[parts[0]] = n
+		m.RowsByTable[t.name] = n
 		m.RowsTotal += n
 	}
 
@@ -218,6 +221,20 @@ func LoadManifest(path string) (*Manifest, error) {
 		return nil, fmt.Errorf("%s is not a SpareKeyDB manifest: %w", path, err)
 	}
 	m := raw.Manifest
+	// A manifest is a contract, not a hint. One from a schema this build does not
+	// know may count things differently, and an empty one has nothing to prove:
+	// either way the drill must refuse it instead of reporting a confident pass
+	// against expectations nobody established.
+	if m.SchemaVersion == "" {
+		return nil, fmt.Errorf("%s is not a SpareKeyDB manifest: schema_version is missing", path)
+	}
+	if !supportedManifestSchema(m.SchemaVersion) {
+		return nil, fmt.Errorf("%s declares manifest schema %q; this build reads %s",
+			path, m.SchemaVersion, strings.Join(ManifestSchemas, " and "))
+	}
+	if len(m.Tables) == 0 {
+		return nil, fmt.Errorf("%s lists no tables, so it cannot prove anything about a dump", path)
+	}
 	if m.RowsByTable == nil {
 		m.RowsByTable = map[string]int64{}
 	}
@@ -229,6 +246,18 @@ func LoadManifest(path string) (*Manifest, error) {
 		m.Sequences = map[string]int64{}
 	}
 	return &m, nil
+}
+
+// ManifestSchemas are the manifest schema versions this build can read.
+var ManifestSchemas = []string{"1.0", "1.1"}
+
+func supportedManifestSchema(v string) bool {
+	for _, s := range ManifestSchemas {
+		if v == s {
+			return true
+		}
+	}
+	return false
 }
 
 func (m *Manifest) Save(path string) error {
