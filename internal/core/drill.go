@@ -35,7 +35,7 @@ type Options struct {
 	Logf            func(format string, a ...any)
 }
 
-const ToolVersion = "0.1.3"
+const ToolVersion = "0.1.4"
 
 type drill struct {
 	preflightMS int64
@@ -90,7 +90,7 @@ func RunDrill(ctx context.Context, opts Options) (*Report, error) {
 	rep.Timing.VerifyMS = rep.Verification.DurationMS
 	rep.Timing.CleanupMS = d.cleanupMS
 	fillTiming(&rep.Timing, total)
-	rep.Timing.Note = "each phase is timed on its own; the phases add up to total_ms, and overhead_ms is the part of the run that belongs to none of them (sparekeydb's own start, assembly of the report)"
+	rep.Timing.Note = "each phase is timed on its own and rounded up to the nearest millisecond, so the phases can add up to more than total_ms by up to one millisecond per phase; overhead_ms is the part of the run that belongs to none of them (sparekeydb's own start, assembly of the report)"
 	if len(rep.Verification.Checks) == 0 {
 		// The fixed check list is always present: a drill that stopped early
 		// reports every check as skipped with the reason, never omits them.
@@ -293,11 +293,12 @@ func (d *drill) execute(ctx context.Context) {
 			DigestSkipped: len(m.DigestSkipped),
 		}
 		rep.Notes = append(rep.Notes, "completeness was checked against a manifest captured at "+orDash(m.CapturedAt))
-		if m.CapturedAt == "" {
-			// The ordering check needs the capture time, and a hand-made
-			// manifest may not have one. Without this line the check simply
-			// went quiet, and a quiet check reads like a clean one.
-			rep.Notes = append(rep.Notes, "the manifest records no capture time, so the dump's order against it could not be checked")
+		if _, ok := parseLooseTime(m.CapturedAt); !ok {
+			// The ordering check needs a capture time it can read. A hand-made
+			// manifest may have none, and one written by hand may have a value
+			// in a shape this build does not parse. Either way the check went
+			// quiet, and a quiet check reads like a clean one.
+			rep.Notes = append(rep.Notes, "the manifest records no capture time this build can read, so the dump's order against it could not be checked")
 		}
 		// A table the manifest could not hash is a table whose contents this run
 		// cannot prove, and until now the run said nothing about it: the

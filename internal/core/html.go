@@ -35,8 +35,9 @@ type htmlView struct {
 	TimeRows     []timeRow
 }
 
-// timeRow is one phase of the run. The phases add up to the total, so a reader
-// can account for every second instead of wondering where the rest went.
+// timeRow is one phase of the run. Each phase is rounded up to the nearest
+// millisecond, so the rows can add up to a little more than the total: up to
+// one millisecond per phase. The overhead row covers what the phases did not.
 type timeRow struct {
 	Label string
 	Hint  string
@@ -180,7 +181,8 @@ func checkLine(rep *Report) string {
 }
 
 // timeRows lists every phase the run spent time in. The values are the numbers
-// the drill measured, and they add up to total_ms.
+// the drill measured, each rounded up to the nearest millisecond, so their sum
+// can exceed total_ms by up to one millisecond per phase.
 func timeRows(rep *Report) []timeRow {
 	t := rep.Timing
 	rows := []timeRow{

@@ -409,7 +409,7 @@ func TestMissingCaptureTimeIsSaidOutLoud(t *testing.T) {
 	}
 	var noted bool
 	for _, n := range rep.Notes {
-		if strings.Contains(n, "no capture time") && strings.Contains(n, "could not be checked") {
+		if strings.Contains(n, "no capture time this build can read") && strings.Contains(n, "could not be checked") {
 			noted = true
 		}
 	}
@@ -418,5 +418,34 @@ func TestMissingCaptureTimeIsSaidOutLoud(t *testing.T) {
 	}
 	if rep.Run.Result != ResultPass {
 		t.Fatalf("verdict = %s, want pass: a missing capture time is a note, not a verdict change", rep.Run.Result)
+	}
+
+	// The field being present is not the same as the time being readable. A
+	// hand-written manifest can carry a shape this build cannot parse, and the
+	// ordering check goes just as quiet on that as on an empty value.
+	bad := strings.Replace(body, `"tool": "hand made",`, `"tool": "hand made", "captured_at": "21/12/2026 01:48",`, 1)
+	badPath := filepath.Join(t.TempDir(), "unparseable.manifest.json")
+	if err := os.WriteFile(badPath, []byte(bad), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	rep2, err := RunDrill(context.Background(), Options{
+		DumpPath:     "../../test/fixtures/good.dump",
+		ManifestPath: badPath,
+		TargetKind:   "docker",
+	})
+	if err != nil {
+		t.Fatalf("drill: %v", err)
+	}
+	noted = false
+	for _, n := range rep2.Notes {
+		if strings.Contains(n, "no capture time this build can read") {
+			noted = true
+		}
+	}
+	if !noted {
+		t.Errorf("a capture time the parser cannot read produced no note: %v", rep2.Notes)
+	}
+	if rep2.Run.Result != ResultPass {
+		t.Fatalf("verdict = %s, want pass for an unreadable capture time too", rep2.Run.Result)
 	}
 }
