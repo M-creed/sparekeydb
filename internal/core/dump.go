@@ -365,8 +365,7 @@ type StreamStats struct {
 // the COPY data.
 func ParseSQLStream(r io.Reader, opts StreamOpts) (*StreamStats, error) {
 	pendingAlter := ""
-	dollar := ""     // the open dollar-quote tag, when a function body is running
-	inQuote := false // inside a string literal that spans lines
+	var scan scanner
 	st := &StreamStats{
 		RowsByTable:  map[string]int64{},
 		Checksum:     map[string]string{},
@@ -433,28 +432,14 @@ func ParseSQLStream(r io.Reader, opts StreamOpts) (*StreamStats, error) {
 					}
 				}
 			} else {
-				// A function body or a string literal can carry a line that looks
-				// exactly like a statement, at column 0, because pg_dump writes
-				// both verbatim. Nothing inside one may be read as a statement:
-				// a name invented here becomes a false failure on a healthy dump.
-				if dollar != "" {
-					if strings.Contains(trimmed, dollar) {
-						dollar = ""
-					}
-					continue
-				}
-				if inQuote {
-					if oddQuotes(trimmed) {
-						inQuote = false
-					}
-					continue
-				}
-				if tag, ok := dollarTag(trimmed); ok {
-					dollar = tag
-					continue
-				}
-				if oddQuotes(trimmed) {
-					inQuote = true
+				// Whether this line begins a statement, or begins inside one, is
+				// decided by a character-level scan of everything before it: a
+				// dollar-quoted body, a string literal, a quoted identifier and a
+				// line comment all hide statement text, and pg_dump writes each of
+				// them verbatim, sometimes starting at column 0.
+				startsClean := !scan.dollarOpen() && !scan.single && !scan.double
+				scan.advance(trimmed)
+				if !startsClean {
 					continue
 				}
 				// pg_dump writes a constraint as two lines: "ALTER TABLE ONLY
@@ -606,7 +591,13 @@ func appendUnique(list []string, v string) []string {
 }
 
 func normalizeName(n string) string {
-	n = strings.Trim(n, `"`)
+	// Quotes belong to the part they wrap: trimming them from the whole string
+	// turned public."it's" into public."it's and lost the closing quote.
+	parts := strings.Split(n, ".")
+	for i, p := range parts {
+		parts[i] = strings.Trim(p, `"`)
+	}
+	n = strings.Join(parts, ".")
 	if !strings.Contains(n, ".") {
 		return "public." + n
 	}
@@ -736,46 +727,78 @@ func firstIdent(rest string) string {
 	return strings.TrimSuffix(rest, ";")
 }
 
-// dollarTag returns the dollar-quote tag that opens on this line, if any. The
-// tag can be $$ or $name$, and the body may start and end on the same line.
-func dollarTag(line string) (string, bool) {
+// scanner tracks the lexical state a line of a dump leaves behind. Only the
+// state at the start of a line matters for statement matching: a line that
+// starts inside a string, an identifier or a dollar-quoted body is not a
+// statement, however much it looks like one.
+type scanner struct {
+	tag    string // the open dollar-quote tag, "" when none is open
+	single bool   // inside a '...' string
+	double bool   // inside a "..." identifier
+}
+
+func (s *scanner) dollarOpen() bool { return s.tag != "" }
+
+// advance scans one line and leaves the scanner in the state the line ends in.
+func (s *scanner) advance(line string) {
 	for i := 0; i < len(line); i++ {
-		if line[i] != '$' {
-			continue
-		}
-		for j := i + 1; j < len(line); j++ {
-			if line[j] == '$' {
-				tag := line[i : j+1]
-				ok := true
-				for _, r := range tag[1 : len(tag)-1] {
-					if !(r == '_' || r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9') {
-						ok = false
-						break
-					}
+		switch {
+		case s.tag != "":
+			if strings.HasPrefix(line[i:], s.tag) {
+				i += len(s.tag) - 1
+				s.tag = ""
+			}
+		case s.single:
+			if line[i] == '\'' {
+				if i+1 < len(line) && line[i+1] == '\'' {
+					i++
+					continue
 				}
-				if ok {
-					return tag, true
+				s.single = false
+			}
+		case s.double:
+			if line[i] == '"' {
+				if i+1 < len(line) && line[i+1] == '"' {
+					i++
+					continue
 				}
-				break
+				s.double = false
+			}
+		default:
+			switch {
+			case line[i] == '-' && i+1 < len(line) && line[i+1] == '-':
+				return // a line comment runs to the end of the line
+			case line[i] == '\'':
+				s.single = true
+			case line[i] == '"':
+				s.double = true
+			case line[i] == '$':
+				if tag, ok := dollarTagAt(line, i); ok {
+					s.tag = tag
+					i += len(tag) - 1
+				}
 			}
 		}
 	}
-	return "", false
 }
 
-// oddQuotes reports whether a line ends inside a single-quoted string. Two
-// quotes in a row are an escaped quote, not a close.
-func oddQuotes(line string) bool {
-	n := 0
-	for i := 0; i < len(line); i++ {
-		if line[i] != '\'' {
-			continue
-		}
-		if i+1 < len(line) && line[i+1] == '\'' {
-			i++
-			continue
-		}
-		n++
+// dollarTagAt reports whether a dollar-quote tag opens at i. A tag is $name$ or
+// $$, and it is only a tag when the dollar is not inside a string or identifier,
+// which is the caller's state to know.
+func dollarTagAt(line string, i int) (string, bool) {
+	if i >= len(line) || line[i] != '$' {
+		return "", false
 	}
-	return n%2 == 1
+	for j := i + 1; j < len(line); j++ {
+		if line[j] == '$' {
+			tag := line[i : j+1]
+			for _, r := range tag[1 : len(tag)-1] {
+				if !(r == '_' || r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9') {
+					return "", false
+				}
+			}
+			return tag, true
+		}
+	}
+	return "", false
 }

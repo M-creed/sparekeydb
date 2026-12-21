@@ -125,3 +125,47 @@ ALTER TABLE ONLY public.t
 		t.Fatalf("ConstraintNames = %v, want [t_pkey]", st.ConstraintNames)
 	}
 }
+
+// A one-line body opens and closes on the same line. Everything after it must
+// still be read: this is the shape pg_dump emits for an inline SQL function.
+func TestOneLineFunctionBodyClosesWhereItOpens(t *testing.T) {
+	st := parseNames(t, `CREATE FUNCTION public.f() RETURNS integer
+    LANGUAGE sql
+    AS $$SELECT 1$$;
+CREATE INDEX idx_t ON public.t (a);
+ALTER TABLE ONLY public.t
+    ADD CONSTRAINT t_pkey PRIMARY KEY (a);
+`)
+	if len(st.IndexNames) != 1 || st.IndexNames[0] != "idx_t" {
+		t.Fatalf("IndexNames = %v, want [idx_t]", st.IndexNames)
+	}
+	if len(st.ConstraintNames) != 1 || st.ConstraintNames[0] != "t_pkey" {
+		t.Fatalf("ConstraintNames = %v, want [t_pkey]", st.ConstraintNames)
+	}
+}
+
+// A dollar sign inside a string literal is text, not a body delimiter.
+func TestDollarSignsInsideAStringAreNotABody(t *testing.T) {
+	st := parseNames(t, `COMMENT ON TABLE public.t IS 'costs $b$ to $c$';
+CREATE INDEX idx_t ON public.t (a);
+`)
+	if len(st.IndexNames) != 1 || st.IndexNames[0] != "idx_t" {
+		t.Fatalf("IndexNames = %v, want [idx_t]", st.IndexNames)
+	}
+}
+
+// An apostrophe inside a quoted identifier is part of the name, not the start
+// of a string literal, so the table is still recorded and its data counted.
+func TestApostropheInQuotedIdentifierIsNotAString(t *testing.T) {
+	st := parseNames(t, `CREATE TABLE public."it's" (id integer);
+COPY public."it's" (id) FROM stdin;
+1
+\.
+`)
+	if len(st.Tables) != 1 || st.Tables[0] != `public.it's` {
+		t.Fatalf("Tables = %v, want the quoted name", st.Tables)
+	}
+	if len(st.RowsByTable) != 1 {
+		t.Fatalf("RowsByTable = %v, want one table", st.RowsByTable)
+	}
+}
