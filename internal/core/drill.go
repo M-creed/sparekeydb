@@ -401,18 +401,19 @@ func (d *drill) execute(ctx context.Context) {
 			"restore.stderr", firstObject(unignored))
 	}
 
-	// The dump names the roles its objects belong to. Under the default
-	// --no-owner --no-acl those names never reach the target, so pg_restore
-	// reports nothing and a dump expecting roles the target does not have would
-	// read clean. Say it as a warning: the verdict does not change, but the
-	// report no longer hides what was dropped.
+	// The dump records which roles its objects belong to; that is what was
+	// measured here, not what the dump expects the target to have. Under the
+	// default --no-owner --no-acl those names never reach the target, so
+	// pg_restore reports nothing, and a dump whose objects belong to roles the
+	// target lacks would read clean. Say it as a warning: the verdict does not
+	// change, but the report no longer hides what was dropped.
 	if missing := d.missingRoles(ctx, d.dumpRoles(stats)); len(missing) > 0 {
 		detail := "the target does not have " + strings.Join(missing, ", ")
 		if !d.opts.PreserveOwner {
 			detail += "; ownership was not restored (--no-owner --no-acl), so pg_restore reported nothing about them. Pass --preserve-owner to restore ownership and see the errors"
 		}
 		rep.AddReason("restore.roles_missing", SevWarn,
-			fmt.Sprintf("the dump expects %d %s that the target does not have", len(missing), plural(len(missing), "role", "roles")),
+			fmt.Sprintf("the dump's objects belong to %d %s the target does not have", len(missing), plural(len(missing), "role", "roles")),
 			detail, "restore", "")
 	}
 
