@@ -297,6 +297,7 @@ func (r *Report) Finalize() {
 		r.Run.ExitCode = 1
 	case r.HasReason("verify.checksum_unverified"),
 		r.HasReason("verify.digest_skipped"),
+		r.HasReason("verify.rowcounts_uncounted"),
 		r.Run.Completeness == CompletenessUnverified,
 		len(r.skippedCoreChecks()) > 0:
 		// The data was compared and did not match across major versions, or

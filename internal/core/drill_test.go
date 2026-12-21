@@ -449,3 +449,49 @@ func TestMissingCaptureTimeIsSaidOutLoud(t *testing.T) {
 		t.Fatalf("verdict = %s, want pass for an unreadable capture time too", rep2.Run.Result)
 	}
 }
+
+// A manifest that names a table but carries no count for it cannot support a
+// row-count comparison. Until 0.1.5 that was a PASS with the detail "lists no
+// tables to count", so a dump that had lost every row still read clean.
+func TestManifestWithoutCountsIsNotACleanPass(t *testing.T) {
+	eng := &drillEngine{server: "16.4", version: "16.4", restored: "1\n"}
+	useEngine(t, eng)
+
+	path := filepath.Join(t.TempDir(), "countless.manifest.json")
+	body := `{
+  "schema_version": "` + SchemaVersion + `",
+  "tool": "hand made",
+  "captured_at": "2026-12-21T06:00:00Z",
+  "source": {"database": "shop", "server_version": "16.4"},
+  "tables": ["public.t"],
+  "rows_by_table": {},
+  "rows_total": 0,
+  "schemas": ["public"],
+  "extensions": [],
+  "sequences": {},
+  "digests": {},
+  "digest_algorithm": "sha256"
+}`
+	if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	rep, err := RunDrill(context.Background(), Options{
+		DumpPath:     "../../test/fixtures/good.dump",
+		ManifestPath: path,
+		TargetKind:   "docker",
+	})
+	if err != nil {
+		t.Fatalf("drill: %v", err)
+	}
+	if !rep.HasReason("verify.rowcounts_uncounted") {
+		t.Fatalf("a manifest with no row counts produced no verify.rowcounts_uncounted: %v", rep.Run.FailureReasons)
+	}
+	ch := findCheck(rep.Verification.Checks, "verify.rowcounts")
+	if ch == nil || ch.Status != StatusSkip {
+		t.Fatalf("row counts = %+v, want a skip", ch)
+	}
+	if rep.Run.Result != ResultPassUnverified || rep.Run.ExitCode != 3 {
+		t.Fatalf("verdict = %s exit %d, want pass_unverified exit 3", rep.Run.Result, rep.Run.ExitCode)
+	}
+}
