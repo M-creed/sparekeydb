@@ -293,6 +293,12 @@ func (d *drill) execute(ctx context.Context) {
 			DigestSkipped: len(m.DigestSkipped),
 		}
 		rep.Notes = append(rep.Notes, "completeness was checked against a manifest captured at "+orDash(m.CapturedAt))
+		if m.CapturedAt == "" {
+			// The ordering check needs the capture time, and a hand-made
+			// manifest may not have one. Without this line the check simply
+			// went quiet, and a quiet check reads like a clean one.
+			rep.Notes = append(rep.Notes, "the manifest records no capture time, so the dump's order against it could not be checked")
+		}
 		// A table the manifest could not hash is a table whose contents this run
 		// cannot prove, and until now the run said nothing about it: the
 		// comparison read complete while covering fewer tables.

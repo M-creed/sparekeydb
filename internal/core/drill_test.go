@@ -372,3 +372,51 @@ func TestChecksumTablesMatchingNothingWithoutManifest(t *testing.T) {
 		t.Fatalf("verdict = %s, want pass_unverified as before", rep.Run.Result)
 	}
 }
+
+// A manifest with tables but no capture time is legitimate, so it is accepted.
+// What must not happen is silence: the ordering check needs that time, so when
+// it is missing the run says the check could not be made instead of leaving the
+// reader to assume it passed.
+func TestMissingCaptureTimeIsSaidOutLoud(t *testing.T) {
+	eng := &drillEngine{server: "16.4", version: "16.4", restored: "1\n"}
+	useEngine(t, eng)
+
+	path := filepath.Join(t.TempDir(), "handmade.manifest.json")
+	body := `{
+  "schema_version": "` + SchemaVersion + `",
+  "tool": "hand made",
+  "source": {"database": "shop", "server_version": "16.4"},
+  "tables": ["public.t"],
+  "rows_by_table": {"public.t": 1},
+  "rows_total": 1,
+  "schemas": ["public"],
+  "extensions": [],
+  "sequences": {},
+  "digests": {},
+  "digest_algorithm": "sha256"
+}`
+	if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	rep, err := RunDrill(context.Background(), Options{
+		DumpPath:     "../../test/fixtures/good.dump",
+		ManifestPath: path,
+		TargetKind:   "docker",
+	})
+	if err != nil {
+		t.Fatalf("drill: %v", err)
+	}
+	var noted bool
+	for _, n := range rep.Notes {
+		if strings.Contains(n, "no capture time") && strings.Contains(n, "could not be checked") {
+			noted = true
+		}
+	}
+	if !noted {
+		t.Errorf("no note says the dump order could not be checked: %v", rep.Notes)
+	}
+	if rep.Run.Result != ResultPass {
+		t.Fatalf("verdict = %s, want pass: a missing capture time is a note, not a verdict change", rep.Run.Result)
+	}
+}
