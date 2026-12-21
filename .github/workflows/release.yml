@@ -88,11 +88,16 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          gh release create "$TAG" dist/* \
-            --repo "${{ github.repository }}" \
-            --title "SpareKeyDB $TAG" \
-            --verify-tag \
-            --notes "SpareKeyDB $TAG
-
-          Binaries are static, built from the tagged source with Go on ubuntu-24.04.
-          Verify a download with: sha256sum -c SHA256SUMS"
+          notes=$(printf 'SpareKeyDB %s\n\nBinaries are static, built from the tagged source with Go on ubuntu-24.04.\nVerify a download with: sha256sum -c SHA256SUMS' "$TAG")
+          # The release page can already exist - created by hand, or a re-run on a
+          # tag that was published earlier - so upload into it instead of failing.
+          if gh release view "$TAG" --repo "${{ github.repository }}" >/dev/null 2>&1; then
+            echo "release $TAG exists: uploading the binaries into it"
+            gh release upload "$TAG" dist/* --repo "${{ github.repository }}" --clobber
+          else
+            gh release create "$TAG" dist/* \
+              --repo "${{ github.repository }}" \
+              --title "SpareKeyDB $TAG" \
+              --verify-tag \
+              --notes "$notes"
+          fi
