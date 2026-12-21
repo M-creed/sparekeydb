@@ -481,6 +481,7 @@ func (d *drill) execute(ctx context.Context) {
 		ChecksumIdent:     wantIdent,
 		ChecksumWant:      wantDigest,
 		ChecksumRows:      wantRows,
+		DumpRows:          stats.RowsByTable,
 		ChecksumSkip:      stats.ChecksumSkip,
 		CrossVersion:      crossVersion,
 		SkipChecksums:     d.opts.NoChecksum,
