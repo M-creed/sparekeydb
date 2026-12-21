@@ -43,13 +43,13 @@ Check the download against `SHA256SUMS` from the same release before running it:
 Every binary also carries a build-provenance attestation, which records the
 commit and the workflow it was built from:
 
-    gh attestation verify sparekeydb_v0.1.3_linux_amd64 --repo M-creed/sparekeydb
+    gh attestation verify sparekeydb_v0.1.4_linux_amd64 --repo M-creed/sparekeydb
 
 The binaries are not code-signed. Windows may warn about them. macOS blocks the
 darwin binaries the first time they run: right-click the file, choose **Open**
 and confirm, or clear the quarantine flag yourself:
 
-    xattr -d com.apple.quarantine ./sparekeydb_v0.1.3_darwin_arm64
+    xattr -d com.apple.quarantine ./sparekeydb_v0.1.4_darwin_arm64
 
 ## Build
 
