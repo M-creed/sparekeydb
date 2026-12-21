@@ -257,6 +257,14 @@ func printSummary(rep *core.Report, quiet bool) {
 	label := resultLabel(rep.Run.Result)
 	fmt.Printf("%-16s %s  restore %s  verify %s\n", label, baseName(rep.Dump.Path),
 		ms(rep.Timing.RestoreMS), ms(rep.Timing.VerifyMS))
+	// --quiet still says why: a verdict without its reasons leaves the reader
+	// to open the JSON to find out what happened. The codes are enough there;
+	// the details are not.
+	if quiet {
+		for _, r := range rep.Run.FailureReasons {
+			fmt.Printf("  %s\n", r.Code)
+		}
+	}
 	if !quiet {
 		for _, r := range rep.Run.FailureReasons {
 			code := r.Code
@@ -264,6 +272,14 @@ func printSummary(rep *core.Report, quiet bool) {
 				code += " (warning)"
 			}
 			fmt.Printf("  %-32s %s\n", code, r.Message)
+			// A failure's cause is in the detail, and a person reading the
+			// terminal is the one who needs it most. Warnings keep their one
+			// line; errors and failures carry the first line of the detail.
+			if r.Severity == core.SevFail || r.Severity == core.SevError {
+				if line := firstLine(r.Detail); line != "" {
+					fmt.Printf("  %-32s %s\n", "", line)
+				}
+			}
 		}
 		for _, c := range rep.Verification.Checks {
 			if c.Status == core.StatusSkip {
@@ -272,8 +288,14 @@ func printSummary(rep *core.Report, quiet bool) {
 			fmt.Printf("  %-6s %s\n", c.Status, c.Title)
 		}
 		if rep.Run.Completeness == core.CompletenessUnverified {
-			fmt.Printf("  completeness unverified: no manifest was supplied.\n")
-			fmt.Printf("  run `sparekeydb capture` against the source before pg_dump to prove the dump is complete.\n")
+			// The sentence has to match the state: a run with a manifest whose
+			// comparisons could not all run is not a run without a manifest.
+			if rep.Manifest == nil {
+				fmt.Printf("  completeness unverified: no manifest was supplied.\n")
+				fmt.Printf("  run `sparekeydb capture` against the source before pg_dump to prove the dump is complete.\n")
+			} else {
+				fmt.Printf("  completeness unverified: a comparison could not be made; see the reasons above.\n")
+			}
 		}
 	}
 	if rep.Artifacts.JSON != "" {
@@ -347,4 +369,13 @@ func samePath(a, b string) bool {
 		return a == b
 	}
 	return ca == cb
+}
+
+// firstLine is the first line of a detail, which is the part that names the
+// cause. The rest stays in the report.
+func firstLine(detail string) string {
+	if i := strings.IndexByte(detail, '\n'); i >= 0 {
+		return strings.TrimSpace(detail[:i])
+	}
+	return strings.TrimSpace(detail)
 }
