@@ -112,7 +112,7 @@ Both report paths default to `./sparekeydb-<run id>.json` and `.html`.
 | flag | meaning |
 | --- | --- |
 | `--dsn DSN` | source database |
-| `--out FILE` | where to write the manifest |
+| `--out FILE` | where to write the manifest, default `sparekeydb-manifest.json` |
 | `--digests` | also hash each table's data |
 | `--digest-tables LIST` | hash only these tables |
 | `--digest-max-bytes N` | skip hashing tables bigger than this (default 512 MiB) |
@@ -135,6 +135,15 @@ Both report paths default to `./sparekeydb-<run id>.json` and `.html`.
 | `--keep-container` | leave the container running for inspection (docker target only; the local target has no container to keep) |
 | `--preserve-owner` | restore ownership and ACLs instead of `--no-owner --no-acl` |
 | `--expect-database NAME` | fail unless the dump records this database name |
+| `--json PATH` | where to write the JSON report, default `./sparekeydb-<run>.json` |
+| `--html PATH` | where to write the HTML page, default next to the JSON with the same name |
+| `--quiet` | print only the verdict and the reason codes, no progress and no details |
+
+`--ignore-error REGEX` matches each stderr line from `pg_restore`, and only
+that: a matched line is removed from `restore.errors` and the run continues.
+It does not cover errors the drill finds itself (a missing table, a row count
+that disagrees, an invalid index), and it cannot turn a failed restore into a
+pass; a `pg_restore` exit code other than 0 still fails the run.
 
 ## What a run does
 
