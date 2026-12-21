@@ -42,7 +42,7 @@ If the restore works and the manifest matches, the dump is both restorable and c
 3. **Run the drill, whenever you like.** `run` reads the dump without any external tool (format, archive version, size, SHA-256), starts a PostgreSQL container or a scratch database, restores, and then checks the result against the manifest.
 4. **Read the report.** One JSON file for machines, one HTML page for people, both written from the same data. The container is removed afterwards, also when the run fails.
 
-Capture and dump should happen back to back. Rows written in between show up as mismatches that are not the backup's fault, so a manifest captured more than an hour before the dump is flagged as `manifest.stale`.
+Capture and dump should happen back to back. Rows written in between show up as mismatches that are not the backup's fault, so a manifest captured well before the dump is flagged as `manifest.stale`. The archive records the dump host's local time and no time zone, so the comparison covers every zone the dump could have been made in.
 
 ## 📦 Install and run
 

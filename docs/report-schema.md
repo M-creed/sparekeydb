@@ -52,7 +52,7 @@ Design rules behind the shape:
 
 | field | meaning |
 | --- | --- |
-| `captured_at` | When the manifest was taken, UTC. Compared with the dump's own date so a manifest taken after the dump, or long before it, is called out. |
+| `captured_at` | When the manifest was taken, UTC. Compared with the dump's own date so a manifest taken after the dump, or long before it, is called out. The dump's date is a wall clock with no zone, so the comparison covers every zone the dump could have been made in. |
 | `source` | Where the counts came from: redacted DSN, database name, server version, encoding. |
 | `tables` | Every ordinary and partitioned table in the source. This is the list a complete dump must contain. |
 | `rows_by_table`, `rows_total` | Exact `count(*)` per table at capture time. |
@@ -125,7 +125,7 @@ names specific ones; `--digest-max-bytes` moves the cap (default 512 MB).
     "dumped_from_version": "16.4",
     "dumped_by_version": "16.4",
     "dumped_from_version_num": 160004,
-    "dump_date": "2026-12-20 20:20:11 EET",
+    "dump_date": "2026-12-20 20:20:11 (dump host local time)",
     "encoding": "UTF8",
     "toc": {
       "entries_total": 214,
@@ -290,7 +290,7 @@ username, no paths outside the dump and the artifacts.
 | `format` | `custom`, `directory`, `tar`, `plain`. Detected from the bytes. |
 | `compression` | `none`, `gzip`, `lz4`, `zstd`, `unknown`. |
 | `dumped_from_version` / `dumped_by_version` | Server and pg_dump versions from the archive header. |
-| `dump_date` | When the dump was taken, as the archive records it. |
+| `dump_date` | When the dump was taken, as the archive records it: the dump host's local wall clock, marked as such. The archive stores no time zone, and `pg_restore` prints that value with the zone of whichever machine reads it, so the report does not claim one. |
 | `toc` | Counts from the dump's table of contents: entries, tables, sequences, extensions, schemas, large objects, functions, indexes. The dump's own statement of what it holds. |
 | `expected_source` | `manifest` or `dump`: what `expected` was derived from. |
 | `expected` | What should land: table count, rows per table, rows total. |
@@ -372,8 +372,8 @@ Stable list. New codes are added, existing ones are not renamed.
 | `version.pg_restore_too_old` | fail | The local `pg_restore` cannot read this dump's archive version. |
 | `version.major_mismatch` | warn | Older dump into a newer server. Allowed, flagged. |
 | `manifest.missing` | fail | `--require-manifest` was set and no manifest was supplied. |
-| `manifest.after_dump` | warn | The manifest was captured after the dump, so its counts may include rows the dump cannot have. |
-| `manifest.stale` | warn | The manifest was captured more than an hour before the dump. |
+| `manifest.after_dump` | warn | The manifest was captured after the dump, so its counts may include rows the dump cannot have. Fires only when the ordering holds for every time zone the dump host could have been in. |
+| `manifest.stale` | warn | The manifest was captured more than an hour before the dump, counting the widest range of time zones the dump host could have been in. |
 | `restore.exit_nonzero` | fail | `pg_restore` exited non-zero with no parsed error line. |
 | `restore.errors` | fail | `pg_restore` reported errors not covered by the ignore list. |
 | `restore.missing_role` | fail | `pg_restore` said the target does not have a role the dump's objects belong to. Emitted alongside `restore.errors`, naming the role. |
