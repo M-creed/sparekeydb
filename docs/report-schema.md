@@ -348,9 +348,12 @@ moves the verdict.
 
 ### `timing`, `artifacts`, `notes`
 
-`restore_ms` and `verify_ms` are the two numbers the schema exists to keep
-apart; `total_ms` is the whole drill and equals `run.duration_ms`. Target
-startup is reported once, as `target.startup_ms`. `artifacts` says where the JSON and HTML were written. `notes` records
+`preflight_ms`, `startup_ms`, `restore_ms`, `verify_ms` and `cleanup_ms` are
+the phases the drill spends time in; `total_ms` is the whole drill and equals
+`run.duration_ms`. The phases add up to it, and `overhead_ms` carries whatever is
+left (starting the process, assembling the report), so no second belongs to no
+row. Target startup is reported once, as `target.startup_ms`, and `timing.startup_ms`
+repeats it so the rows sum. `artifacts` says where the JSON and HTML were written. `notes` records
 how this particular drill was run: sampling limits, ignored error rules, the
 completeness reference, cross-version caveats.
 
@@ -366,7 +369,7 @@ Stable list. New codes are added, existing ones are not renamed.
 | `environment.target_timeout` | error | The target never accepted a connection. |
 | `environment.tool_missing` | error | `pg_restore` or `psql` is not installed, or not on PATH. |
 | `manifest.invalid` | error | The manifest cannot be used: unreadable, not JSON, an unknown manifest schema, or it lists no tables. |
-| `verify.check_skipped` | warn | A check the verdict rests on could not run: `verify.connect`, `verify.tables`, `verify.rowcounts`, `verify.constraints`, or any check that skipped with `failed_to_run`. The drill steps down from `pass` to `pass_unverified`. |
+| `verify.check_skipped` | warn | A check the verdict rests on could not run. The detail lists each one with the reason it gave. Covers `verify.connect`, `verify.tables`, `verify.rowcounts`, `verify.constraints`, and any check that skipped with `failed_to_run`. The drill steps down from `pass` to `pass_unverified`, and this reason is what tells a reader why the run exited 3. |
 | `verify.checksum_unverified` | warn | Table data did not match byte for byte and the dump and server are different major versions, where a difference can be formatting rather than lost data. Allowed, but the contents are not proven, so the drill steps down to `pass_unverified`. |
 | `dump.unreadable` | error | The file is missing, empty, or not a dump pg_restore can read. |
 | `dump.unsupported_format` | error | Recognised as none of custom, tar, directory, plain SQL. |
