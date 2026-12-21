@@ -605,6 +605,49 @@ func appendUnique(list []string, v string) []string {
 	return append(list, v)
 }
 
+// cutOutsideQuotes returns the index of the first byte of s that is in stops
+// and is not inside a quoted identifier, or len(s) when there is none. A quoted
+// identifier can hold a space, a tab or a parenthesis, so a statement may not be
+// cut on those without looking at quoting first: public."Mixed Case" used to be
+// read as public.Mixed while its COPY line was read as public.Mixed Case, and a
+// healthy dump then reported the table missing.
+func cutOutsideQuotes(s, stops string) int {
+	inQuote := false
+	for i := 0; i < len(s); i++ {
+		switch {
+		case s[i] == '"':
+			// "" inside a quoted identifier is one literal quote.
+			if inQuote && i+1 < len(s) && s[i+1] == '"' {
+				i++
+				continue
+			}
+			inQuote = !inQuote
+		case !inQuote && strings.IndexByte(stops, s[i]) >= 0:
+			return i
+		}
+	}
+	return len(s)
+}
+
+// indexOutsideQuotes is cutOutsideQuotes for a multi-byte separator.
+func indexOutsideQuotes(s, sep string) int {
+	inQuote := false
+	for i := 0; i < len(s); i++ {
+		if s[i] == '"' {
+			if inQuote && i+1 < len(s) && s[i+1] == '"' {
+				i++
+				continue
+			}
+			inQuote = !inQuote
+			continue
+		}
+		if !inQuote && strings.HasPrefix(s[i:], sep) {
+			return i
+		}
+	}
+	return -1
+}
+
 func normalizeName(n string) string {
 	// Quotes belong to the part they wrap: trimming them from the whole string
 	// turned public."it's" into public."it's and lost the closing quote.
@@ -621,10 +664,10 @@ func normalizeName(n string) string {
 
 func copyTarget(line string) string {
 	s := strings.TrimPrefix(line, "COPY ")
-	if i := strings.Index(s, " FROM stdin"); i >= 0 {
+	if i := indexOutsideQuotes(s, " FROM stdin"); i >= 0 {
 		s = s[:i]
 	}
-	if i := strings.Index(s, " ("); i >= 0 {
+	if i := indexOutsideQuotes(s, " ("); i >= 0 {
 		s = s[:i]
 	}
 	s = strings.TrimSpace(s)
@@ -638,10 +681,10 @@ func createTableName(line string) string {
 	s := strings.TrimPrefix(line, "CREATE TABLE ")
 	s = strings.TrimPrefix(s, "IF NOT EXISTS ")
 	s = strings.TrimSpace(s)
-	if i := strings.IndexAny(s, " (\t"); i >= 0 {
+	if i := cutOutsideQuotes(s, " (\t"); i < len(s) {
 		s = s[:i]
 	}
-	if i := strings.Index(s, " PARTITION OF"); i >= 0 {
+	if i := indexOutsideQuotes(s, " PARTITION OF"); i >= 0 {
 		s = s[:i]
 	}
 	if s == "" {
