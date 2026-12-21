@@ -459,9 +459,14 @@ func (c *Checker) checkTables(ctx context.Context) (Check, []Reason) {
 			Message: fmt.Sprintf("dump has %d tables, restored database has %d", len(expected), len(expected)-len(missing)),
 			Detail:  "", Check: ch.ID})
 	case len(extra) > 0:
+		// A table the dump holds and the source did not is the signature of a
+		// manifest captured on another database. The run cannot call that a
+		// clean pass, and the sentence has to end with what to do about it.
 		ch.Status = StatusWarn
-		ch.Detail = fmt.Sprintf("%d %s in the restored database but not in %s",
+		ch.Detail = fmt.Sprintf("%d %s in the restored database but not in %s; capture the manifest against the same database this dump came from",
 			len(extra), plural(len(extra), "table is", "tables are"), c.ref())
+		reasons = append(reasons, Reason{Code: "verify.table_extra", Severity: SevWarn,
+			Message: ch.Detail, Detail: strings.Join(extra, ", "), Check: ch.ID, Object: strings.Join(extra, ", ")})
 	default:
 		ch.Status = StatusPass
 		ch.Detail = fmt.Sprintf("%s%d %s from %s %s present", allPrefix(len(expected)),

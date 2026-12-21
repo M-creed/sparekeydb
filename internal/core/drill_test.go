@@ -15,6 +15,7 @@ import (
 type drillEngine struct {
 	dbname    string
 	tocErr    error
+	tables    string
 	seqOwners string
 	sequences string
 	maxValue  string
@@ -92,6 +93,9 @@ func (e *drillEngine) Query(ctx context.Context, sql string) (string, error) {
 	case strings.Contains(sql, "pg_extension"):
 		return "", nil
 	case strings.Contains(sql, "pg_class"):
+		if e.tables != "" {
+			return e.tables, nil
+		}
 		return "public.t", nil
 	}
 	return "", nil
