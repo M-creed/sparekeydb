@@ -201,6 +201,12 @@ func TestWhichPgRestoreResolvesAnExecutable(t *testing.T) {
 func TestCaptureWritesAManifestThatProvesCompleteness(t *testing.T) {
 	dsn := os.Getenv("SPAREKEYDB_TEST_DSN")
 	if dsn == "" {
+		// A skipped test reads like a passing one. Where the tests are required
+		// - CI - the absence of a server is a failure, so a green run cannot
+		// mean the capture half was never exercised.
+		if os.Getenv("SPAREKEYDB_REQUIRE_CAPTURE_TESTS") != "" {
+			t.Fatal("SPAREKEYDB_REQUIRE_CAPTURE_TESTS is set but SPAREKEYDB_TEST_DSN is not: the capture tests would have been skipped")
+		}
 		t.Skip("set SPAREKEYDB_TEST_DSN to a database with tables to run the capture tests")
 	}
 	// The test builds what it captures, so any empty database will do: a CI
