@@ -182,7 +182,7 @@ func (d *drill) execute(ctx context.Context) {
 	// them, and the checks that compare against it have to say they did not run.
 	if listing, err := d.eng.ListTOC(ctx, "", di.Format); err != nil {
 		d.tocErr = err
-		rep.Notes = append(rep.Notes, "the archive listing could not be read ("+err.Error()+"), so the dump's object counts are unknown and its indexes and constraints could not be compared with the restored database")
+		rep.Notes = append(rep.Notes, "the archive listing could not be read ("+err.Error()+"), so the dump's object counts are unknown")
 	} else if listing != "" {
 		h := ParseTOCListing(listing)
 		d.toc = &h
@@ -256,6 +256,13 @@ func (d *drill) execute(ctx context.Context) {
 		}
 	}
 	d.stats = stats
+	// The listing that could not be read is not the only list of the dump's
+	// indexes and constraints: its own statements name them. Only when they
+	// name none is the comparison impossible, and only then does the report say
+	// so.
+	if d.tocErr != nil && len(stats.IndexNames) == 0 && len(stats.ConstraintNames) == 0 {
+		rep.Notes = append(rep.Notes, "the dump's own statements name no indexes or constraints either, so they could not be compared with the restored database")
+	}
 	if stats.Unclosed != "" {
 		// The text ended inside a quote or a body. What was counted before that
 		// point is half a dump, so it is reported as unreadable rather than

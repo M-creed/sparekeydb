@@ -1127,11 +1127,18 @@ func (c *Checker) checkConstraintsInner(ctx context.Context) (Check, []Reason) {
 	// whenever they were read; the listing still says whether there was a list
 	// to compare at all.
 	constraintNames := []string{}
+	indexNames := []string{}
 	if objects != nil {
 		constraintNames = objects.ConstraintNames
+		indexNames = objects.IndexNames
 	}
-	if c.TOC != nil && c.DumpObjects != nil && len(c.DumpObjects.ConstraintNames) > 0 {
-		constraintNames = c.DumpObjects.ConstraintNames
+	if c.TOC != nil && c.DumpObjects != nil {
+		if len(c.DumpObjects.ConstraintNames) > 0 {
+			constraintNames = c.DumpObjects.ConstraintNames
+		}
+		if len(c.DumpObjects.IndexNames) > 0 {
+			indexNames = c.DumpObjects.IndexNames
+		}
 	}
 	var missing []string
 	presenceChecked := true
@@ -1144,7 +1151,7 @@ func (c *Checker) checkConstraintsInner(ctx context.Context) (Check, []Reason) {
 			presenceChecked = false
 			presenceNote = "the restored database's index list could not be read: " + err.Error()
 		} else {
-			missing = append(missing, missingNames(objects.IndexNames, have, "index")...)
+			missing = append(missing, missingNames(indexNames, have, "index")...)
 		}
 		if have, err := c.Eng.Query(ctx, qConstraintNames); err != nil {
 			presenceChecked = false
@@ -1163,7 +1170,7 @@ func (c *Checker) checkConstraintsInner(ctx context.Context) (Check, []Reason) {
 	expected := "0 invalid"
 	if objects != nil {
 		expected = fmt.Sprintf("0 invalid, %s and %s present",
-			countPhrase(len(objects.IndexNames), "index", "indexes"),
+			countPhrase(len(indexNames), "index", "indexes"),
 			countPhrase(len(constraintNames), "constraint", "constraints"))
 	}
 	actual := fmt.Sprintf("%s, %s, %d missing",
