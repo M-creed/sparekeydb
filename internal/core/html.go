@@ -265,6 +265,9 @@ func firstFailure(rep *Report) *Reason {
 // stops at the target (no Docker, no server) never inspects the dump, and the
 // page must say so rather than print zeroes as if they were facts.
 func dumpInspected(rep *Report) bool {
+	if rep.Dump.TOC == nil {
+		return false
+	}
 	t := rep.Dump.TOC
 	return rep.Dump.DumpedFromVersion != "" || rep.Dump.DumpedByVersion != "" ||
 		t.Tables > 0 || t.Sequences > 0 || t.Indexes > 0 || t.Functions > 0 || len(t.Extensions) > 0
