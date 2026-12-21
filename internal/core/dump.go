@@ -671,7 +671,15 @@ func indexName(line string) string {
 	rest := strings.TrimPrefix(line, "CREATE ")
 	rest = strings.TrimPrefix(rest, "UNIQUE ")
 	rest = strings.TrimPrefix(rest, "INDEX ")
-	return firstIdent(rest)
+	name := firstIdent(rest)
+	// pg_class reports the bare name, so a schema-qualified statement has to
+	// lose its qualifier or the presence check would look for "public.idx".
+	if !strings.HasPrefix(strings.TrimSpace(rest), "\"") {
+		if i := strings.LastIndex(name, "."); i >= 0 {
+			name = name[i+1:]
+		}
+	}
+	return name
 }
 
 // constraintName reads the name out of ALTER TABLE ... ADD CONSTRAINT name ...

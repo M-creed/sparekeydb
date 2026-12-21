@@ -15,6 +15,9 @@ import (
 type drillEngine struct {
 	dbname    string
 	tocErr    error
+	seqOwners string
+	sequences string
+	maxValue  string
 	server    string
 	restored  string // what COPY returns for a table
 	version   string // what the TOC listing says the dump came from
@@ -70,6 +73,18 @@ func (e *drillEngine) Query(ctx context.Context, sql string) (string, error) {
 			return e.rowCount, nil
 		}
 		return "0\t1", nil
+	case strings.Contains(sql, "pg_sequences"):
+		if e.sequences != "" {
+			return e.sequences, nil
+		}
+		return "public.s\t7", nil
+	case strings.Contains(sql, "a.attname"):
+		if e.seqOwners != "" {
+			return e.seqOwners, nil
+		}
+		return "public.s\tpublic.t\tid", nil
+	case strings.Contains(sql, "max("):
+		return e.maxValue, nil
 	case strings.Contains(sql, "format('%I.%I'"):
 		return "public.t\tpublic.t", nil
 	case strings.Contains(sql, "pg_constraint"):

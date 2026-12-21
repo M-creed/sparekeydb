@@ -614,7 +614,7 @@ func (c *Checker) checkRowCountsInner(ctx context.Context) (Check, []Reason) {
 			Message: ch.Detail, Detail: strings.Join(bits, "; "), Check: ch.ID}}
 		if len(uncounted) > 0 {
 			ch.Detail += "; " + strings.Join(sides, "; ")
-			reasons = append(reasons, uncountedReason(uncounted, c.ref(), len(unmatched) < len(uncounted)))
+			reasons = append(reasons, uncountedReason(uncounted, c.ref(), len(unmatched) < len(uncounted), c.Exp.Source == "manifest"))
 		}
 		return ch, reasons
 	}
@@ -622,7 +622,7 @@ func (c *Checker) checkRowCountsInner(ctx context.Context) (Check, []Reason) {
 		ch.Status = StatusSkip
 		ch.FailedToRun = true
 		ch.Detail = strings.Join(sides, "; ")
-		return ch, []Reason{uncountedReason(uncounted, c.ref(), len(unmatched) < len(uncounted))}
+		return ch, []Reason{uncountedReason(uncounted, c.ref(), len(unmatched) < len(uncounted), c.Exp.Source == "manifest")}
 	}
 	ch.Status = StatusPass
 	ch.Detail = fmt.Sprintf("%s%d %s %s %s row for row (%d %s)", allPrefix(compared),
@@ -654,12 +654,12 @@ func uncountedTables(exp *Expectations) []string {
 // uncountedReason is the warn that steps a run down when the expectations name
 // tables they hold no count for: the rows were not compared, so the dump's
 // completeness is not proven.
-func uncountedReason(tables []string, ref string, comparedWithDump bool) Reason {
+func uncountedReason(tables []string, ref string, comparedWithDump, fromManifest bool) Reason {
 	// The sentence has to be true in both states: with a manifest the missing
 	// count is the manifest's, without one it is the dump's own data section.
 	detail := strings.Join(tables, ", ")
 	message := ""
-	if strings.Contains(ref, "source") {
+	if fromManifest {
 		message = fmt.Sprintf("%d %s the manifest names %s no expected row count, so %s completeness is not proven",
 			len(tables), plural(len(tables), "table", "tables"), plural(len(tables), "has", "have"),
 			plural(len(tables), "its", "their"))
@@ -675,7 +675,7 @@ func uncountedReason(tables []string, ref string, comparedWithDump bool) Reason 
 	if comparedWithDump {
 		detail += ", and where the dump had a count the rows were compared with the dump instead"
 	}
-	if strings.Contains(ref, "source") {
+	if fromManifest {
 		detail += "; capture the manifest again against the source"
 	}
 	return Reason{
@@ -715,7 +715,10 @@ func (c *Checker) checkSequences(ctx context.Context) (Check, []Reason) {
 	// Owning table and its max value, when the sequence is owned by a column.
 	owner := map[string]string{}
 	tableMax := map[string]int64{}
-	if out2, err := c.Eng.Query(ctx, qSeqOwners); err == nil {
+	var notRun []string
+	if out2, err := c.Eng.Query(ctx, qSeqOwners); err != nil {
+		notRun = append(notRun, "the query that finds each sequence's owning table failed: "+err.Error())
+	} else {
 		type owned struct{ seq, table, column string }
 		var rows []owned
 		for _, line := range splitLines(out2) {
@@ -727,37 +730,29 @@ func (c *Checker) checkSequences(ctx context.Context) (Check, []Reason) {
 			owner[seq] = parts[1]
 			rows = append(rows, owned{seq: seq, table: parts[1], column: parts[2]})
 		}
-		// One query for every owning table's max, so the check still works on a
-		// server without libxml. A column type with no max aggregate fails the
-		// whole statement, which leaves tableMax empty and the position check
-		// comparing against the manifest alone.
-		if len(rows) > 0 {
-			var b strings.Builder
-			for i, r := range rows {
-				if i > 0 {
-					b.WriteString(" UNION ALL ")
-				}
-				fmt.Fprintf(&b, "SELECT %d::text||E'\\t'||coalesce(max(%s)::text,'') FROM %s", i, r.column, r.table)
+		// One query per owning table. A single UNION used to carry them all,
+		// which meant one column type with no max aggregate (jsonb, bytea, a
+		// point) dropped the guard for every sequence at once. Each table now
+		// answers for itself, and the ones that could not are named.
+		var failed []string
+		for _, r := range rows {
+			q := fmt.Sprintf("SELECT coalesce(max(%s)::text,'') FROM %s", r.column, r.table)
+			out3, err := c.Eng.Query(ctx, q)
+			if err != nil {
+				failed = append(failed, r.table+"."+r.column)
+				continue
 			}
-			if out3, err := c.Eng.Query(ctx, b.String()); err == nil {
-				for _, line := range splitLines(out3) {
-					parts := strings.SplitN(line, "\t", 2)
-					if len(parts) != 2 {
-						continue
-					}
-					idx, err := strconv.Atoi(strings.TrimSpace(parts[0]))
-					if err != nil || idx < 0 || idx >= len(rows) {
-						continue
-					}
-					v := strings.TrimSpace(parts[1])
-					if v == "" {
-						continue
-					}
-					if n, err := strconv.ParseInt(v, 10, 64); err == nil {
-						tableMax[rows[idx].seq] = n
-					}
-				}
+			v := strings.TrimSpace(out3)
+			if v == "" {
+				continue
 			}
+			if n, err := strconv.ParseInt(v, 10, 64); err == nil {
+				tableMax[r.seq] = n
+			}
+		}
+		if len(failed) > 0 {
+			notRun = append(notRun, fmt.Sprintf("the highest id could not be read from %d %s (%s), so those sequences were compared with %s alone",
+				len(failed), plural(len(failed), "table", "tables"), strings.Join(failed, ", "), c.ref()))
 		}
 	}
 
@@ -801,6 +796,12 @@ func (c *Checker) checkSequences(ctx context.Context) (Check, []Reason) {
 		return ch, nil
 	}
 	if fails == 0 {
+		if len(notRun) > 0 {
+			ch.Status = StatusSkip
+			ch.FailedToRun = true
+			ch.Detail = strings.Join(notRun, "; ")
+			return ch, nil
+		}
 		ch.Status = StatusPass
 		ch.Detail = fmt.Sprintf("%s%d sequence %s %s %s", allPrefix(len(items)),
 			len(items), plural(len(items), "position", "positions"),
@@ -821,6 +822,9 @@ func (c *Checker) checkSequences(ctx context.Context) (Check, []Reason) {
 		default:
 			bits = append(bits, fmt.Sprintf("%s is at %d, %s says %d", it.Sequence, it.ActualLastValue, c.ref(), it.ExpectedLastValue))
 		}
+	}
+	if len(notRun) > 0 {
+		ch.Detail += "; " + strings.Join(notRun, "; ")
 	}
 	reasons = append(reasons, Reason{Code: "verify.sequence_mismatch", Severity: SevFail,
 		Message: ch.Detail, Detail: strings.Join(bits, "; "), Check: ch.ID})
