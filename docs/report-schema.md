@@ -274,8 +274,10 @@ A `warn` check never changes the verdict on its own.
 ### `manifest`
 
 Present only when `--manifest` was supplied. `path`, `captured_at`,
-`source_version`, `database`, `tables`, `rows_total`, `has_digests`. The full
-manifest stays in its own file; the report only records which one it used.
+`source_version`, `database`, `tables`, `rows_total`, `has_digests`, and
+`digest_skipped`, an integer omitted when zero, counting the tables the manifest
+could not hash. The full manifest stays in its own file; the report only records
+which one it used.
 
 ### `environment`
 
