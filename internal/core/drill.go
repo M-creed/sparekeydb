@@ -463,6 +463,15 @@ func (d *drill) execute(ctx context.Context) {
 	}
 	rep.Restore.WarningsTotal = warnings
 	rep.Restore.ErrorsTotal = len(errs)
+	// psql runs a plain dump with ON_ERROR_STOP=0 so one bad statement does not
+	// abandon the rest, and it then exits 0 however many errors it printed. An
+	// exit code of 0 next to a failed restore is a contradiction a reader has
+	// to resolve by hand, so when errors were reported the code says what
+	// pg_restore would have said: non-zero.
+	if rep.Restore.ExitCode == 0 && len(errs) > 0 {
+		rep.Restore.ExitCode = 1
+		rep.Notes = append(rep.Notes, "the restore command exited 0 but reported errors, so the exit code is recorded as 1: a plain SQL dump is replayed with ON_ERROR_STOP=0, which does not fail the process")
+	}
 	ignored := 0
 	var unignored []RestoreError
 	for _, e := range errs {

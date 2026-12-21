@@ -3,6 +3,7 @@ package core
 import (
 	"archive/tar"
 	"bufio"
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
@@ -13,6 +14,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 // DumpInfo is what we can learn about a dump without restoring it.
@@ -63,22 +65,49 @@ func DetectFormat(path string) (string, error) {
 		return "", err
 	}
 	defer f.Close()
-	head := make([]byte, 8192)
+	head := make([]byte, 512)
 	n, _ := io.ReadFull(f, head)
 	head = head[:n]
+
+	// The format is decided by the header the format itself defines, not by a
+	// phrase that happens to appear in the first few kilobytes. Looking for
+	// "PostgreSQL database dump" anywhere in the head meant a file of junk
+	// followed by a real custom archive was read as plain SQL and handed to
+	// psql, which then reported a page of binary garbage as restore errors.
 	if len(head) >= 5 && string(head[:5]) == "PGDMP" {
 		return "custom", nil
 	}
 	if len(head) >= 262 && string(head[257:262]) == "ustar" {
 		return "tar", nil
 	}
-	s := string(head)
-	for _, marker := range []string{"PostgreSQL database dump", "CREATE TABLE", "SET statement_timeout", "COPY ", "SELECT pg_catalog.set_config"} {
-		if strings.Contains(s, marker) {
+	// What is left can only be a plain SQL dump, and a plain SQL dump starts
+	// with the header pg_dump writes. Text without that header is some other
+	// text file, and saying "plain" would send it to psql to fail with SQL
+	// errors instead of saying what it is.
+	if looksLikeText(head) {
+		if bytes.Contains(head[:min(256, len(head))], []byte("PostgreSQL database dump")) {
 			return "plain", nil
 		}
+		return "", fmt.Errorf("%s is text but not a pg_dump plain SQL dump: it does not begin with the pg_dump header", path)
 	}
-	return "", fmt.Errorf("%s is not a pg_dump archive (no PGDMP header, no tar header, no SQL dump header)", path)
+	return "", fmt.Errorf("%s is not a pg_dump archive: it has no PGDMP header, no tar header, and it is not text, so it is not a plain SQL dump either", path)
+}
+
+// looksLikeText reports whether the bytes could be the start of a text file: no
+// NUL bytes and no control characters other than tab, newline and carriage
+// return. Binary noise in the first bytes is what a damaged archive looks like.
+func looksLikeText(b []byte) bool {
+	if len(b) == 0 {
+		return false
+	}
+	for _, c := range b {
+		switch {
+		case c == '\t' || c == '\n' || c == '\r':
+		case c < 0x20 || c == 0x7f:
+			return false
+		}
+	}
+	return utf8.Valid(b)
 }
 
 // InspectDump reads size, hash and the archive header without any external tool.
