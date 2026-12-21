@@ -173,3 +173,60 @@ func TestCleanCrossVersionRunStillPasses(t *testing.T) {
 		t.Errorf("the cross-version warning is missing from the report")
 	}
 }
+
+// A drill that finishes in under a millisecond used to report every phase as
+// 1 ms, so the rows added up to more than the run took. The phases are
+// truncated now, and this is the run that catches it: the fake target does no
+// work, so every phase lands inside the same millisecond.
+func TestFastDrillKeepsThePhasesInsideTheTotal(t *testing.T) {
+	eng := &drillEngine{server: "16.4", version: "16.4", restored: "1\n"}
+	useEngine(t, eng)
+
+	rc := io.NopCloser(strings.NewReader("1\n"))
+	digest, _, err := hashCopyReader(rc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = rc.Close()
+
+	rep, err := RunDrill(context.Background(), Options{
+		DumpPath:     "../../test/fixtures/good.dump",
+		ManifestPath: writeManifest(t, digest),
+		TargetKind:   "docker",
+	})
+	if err != nil {
+		t.Fatalf("drill: %v", err)
+	}
+	tm := rep.Timing
+	phases := tm.PreflightMS + tm.StartupMS + tm.RestoreMS + tm.VerifyMS + tm.CleanupMS
+	if phases > tm.TotalMS {
+		t.Fatalf("the phases add up to %d ms but the run took %d ms: %+v", phases, tm.TotalMS, tm)
+	}
+	if phases+tm.OverheadMS != tm.TotalMS {
+		t.Fatalf("phases %d + overhead %d = %d, but the run took %d ms", phases, tm.OverheadMS, phases+tm.OverheadMS, tm.TotalMS)
+	}
+	if tm.TotalMS < 1 {
+		t.Fatalf("a finished run reports a total of %d ms", tm.TotalMS)
+	}
+}
+
+// The phase rows must never add up to more than the run took. A run that
+// finishes inside one millisecond is where this used to break: each phase
+// rounded up to 1 ms while the total also rounded up to 1 ms.
+func TestFillTimingKeepsThePhasesInsideTheTotal(t *testing.T) {
+	tm := &Timing{PreflightMS: 1, StartupMS: 1, RestoreMS: 1, VerifyMS: 1, CleanupMS: 1}
+	fillTiming(tm, 1)
+	if got := tm.PreflightMS + tm.StartupMS + tm.RestoreMS + tm.VerifyMS + tm.CleanupMS; got > 1 {
+		t.Fatalf("the phases add up to %d ms for a run that took 1 ms: %+v", got, tm)
+	}
+	if tm.PreflightMS+tm.StartupMS+tm.RestoreMS+tm.VerifyMS+tm.CleanupMS+tm.OverheadMS != 1 {
+		t.Fatalf("the rows do not add up to the total: %+v", tm)
+	}
+
+	// The ordinary case: overhead takes exactly the leftover.
+	tm = &Timing{PreflightMS: 100, StartupMS: 20, RestoreMS: 900, VerifyMS: 80, CleanupMS: 15}
+	fillTiming(tm, 1200)
+	if tm.OverheadMS != 85 {
+		t.Fatalf("overhead = %d, want 85", tm.OverheadMS)
+	}
+}

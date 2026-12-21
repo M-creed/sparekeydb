@@ -713,7 +713,7 @@ func redactKeywordDSN(s string) string {
 	var b strings.Builder
 	i := 0
 	for i < len(s) {
-		// Skip leading space.
+		// Whitespace between pairs, copied as it is.
 		start := i
 		for i < len(s) && isDSNSpace(s[i]) {
 			i++
@@ -728,59 +728,54 @@ func redactKeywordDSN(s string) string {
 			i++
 		}
 		key := s[keyStart:i]
+		b.WriteString(key)
+		// libpq allows space on either side of the '=', and a password written
+		// that way is still a password: host=db password = s3cret.
+		gap := i
+		for i < len(s) && isDSNSpace(s[i]) {
+			i++
+		}
 		if i >= len(s) || s[i] != '=' {
 			// Not a keyword/value pair; copy the rest as it is.
-			b.WriteString(s[keyStart:])
+			b.WriteString(s[gap:])
 			break
 		}
-		i++ // '='
-		b.WriteString(key)
-		b.WriteByte('=')
-		// Value: quoted or bare.
-		if i < len(s) && s[i] == '\'' {
-			masked := strings.EqualFold(key, "password")
-			if masked {
-				// Mask the whole quoted literal, quotes included.
-				i++
-				for i < len(s) {
-					if s[i] == '\\' {
-						i += 2
-						continue
-					}
-					if s[i] == '\'' {
-						i++
-						break
-					}
-					i++
-				}
-				b.WriteString("****")
-				continue
-			}
+		b.WriteString(s[gap : i+1]) // the spaces and the '='
+		i++
+		gap = i
+		for i < len(s) && isDSNSpace(s[i]) {
 			i++
-			valStart := i
-			for i < len(s) {
-				if s[i] == '\\' {
-					i += 2
+		}
+		b.WriteString(s[gap:i])
+		masked := strings.EqualFold(key, "password")
+		if i < len(s) && s[i] == '\'' {
+			// A quoted literal: one value, however it is spaced inside.
+			end := i + 1
+			for end < len(s) {
+				if s[end] == '\\' {
+					end += 2
 					continue
 				}
-				if s[i] == '\'' {
+				if s[end] == '\'' {
+					end++
 					break
 				}
-				i++
+				end++
 			}
-			b.WriteByte('\'')
-			b.WriteString(s[valStart:i])
-			if i < len(s) && s[i] == '\'' {
-				b.WriteByte('\'')
-				i++
+			if masked {
+				// Mask the whole literal, quotes included.
+				b.WriteString("****")
+			} else {
+				b.WriteString(s[i:end])
 			}
+			i = end
 			continue
 		}
 		valStart := i
 		for i < len(s) && !isDSNSpace(s[i]) {
 			i++
 		}
-		if strings.EqualFold(key, "password") {
+		if masked {
 			b.WriteString("****")
 		} else {
 			b.WriteString(s[valStart:i])

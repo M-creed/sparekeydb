@@ -252,6 +252,18 @@ func TestRedactDSN(t *testing.T) {
 		{"postgres://app:p%zzw@db:5432/shop", "postgres://app:****@db:5432/shop", "p%zzw"},
 		{"postgres://app:s3c/cret@db:5432/shop", "postgres://app:****@db:5432/shop", "s3c/cret"},
 		{"postgres://app:s3c@ret@db:5432/shop", "postgres://app:****@db:5432/shop", "s3c@ret"},
+		// The three shapes the 0.1.3 review found leaking: a key that merely
+		// starts with the word, a password mentioned inside another value, and
+		// a password carried in a URI query parameter.
+		{"host=db user=password_ro password=s3cret", "host=db user=password_ro password=****", "s3cret"},
+		{"host=db options='-c password=inner' password=s3cret", "host=db options='-c password=inner' password=****", "s3cret"},
+		{"postgres://app@db:5432/shop?password=s3cret&sslmode=require", "postgres://app@db:5432/shop?password=****&sslmode=require", "s3cret"},
+		// libpq takes space on either side of the '=', and the password is still
+		// the password there.
+		{"host=db password = s3cret user=app", "host=db password = **** user=app", "s3cret"},
+		{"host=db password =s3cret user=app", "host=db password =**** user=app", "s3cret"},
+		{"host=db password= s3cret user=app", "host=db password= **** user=app", "s3cret"},
+		{"host=db password = 's3 cret' user=app", "host=db password = **** user=app", "s3 cret"},
 	}
 	for _, tc := range cases {
 		got := redactDSN(tc.in)

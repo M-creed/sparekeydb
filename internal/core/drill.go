@@ -89,11 +89,7 @@ func RunDrill(ctx context.Context, opts Options) (*Report, error) {
 	rep.Timing.RestoreMS = rep.Restore.DurationMS
 	rep.Timing.VerifyMS = rep.Verification.DurationMS
 	rep.Timing.CleanupMS = d.cleanupMS
-	measured := rep.Timing.PreflightMS + rep.Timing.StartupMS + rep.Timing.RestoreMS +
-		rep.Timing.VerifyMS + rep.Timing.CleanupMS
-	if over := total - measured; over > 0 {
-		rep.Timing.OverheadMS = over
-	}
+	fillTiming(&rep.Timing, total)
 	rep.Timing.Note = "each phase is timed on its own; the phases add up to total_ms, and overhead_ms is the part of the run that belongs to none of them (sparekeydb's own start, assembly of the report)"
 	if len(rep.Verification.Checks) == 0 {
 		// The fixed check list is always present: a drill that stopped early
@@ -116,7 +112,7 @@ func (d *drill) execute(ctx context.Context) {
 	d.logf("reading %s", d.opts.DumpPath)
 	t0 := time.Now()
 	di, err := InspectDump(d.opts.DumpPath)
-	d.preflightMS += msCeil(time.Since(t0))
+	d.preflightMS += msFloor(time.Since(t0))
 	if err != nil {
 		code := "dump.unreadable"
 		if strings.Contains(err.Error(), "not a pg_dump archive") {
@@ -138,7 +134,7 @@ func (d *drill) execute(ctx context.Context) {
 	defer func() {
 		t := time.Now()
 		d.stopEngine()
-		d.cleanupMS = msCeil(time.Since(t))
+		d.cleanupMS = msFloor(time.Since(t))
 	}()
 	if err := startTarget(ctx, d); err != nil {
 		return
@@ -187,7 +183,7 @@ func (d *drill) execute(ctx context.Context) {
 			rep.Dump.Compression = h.Compression
 		}
 	}
-	d.preflightMS += msCeil(time.Since(t3))
+	d.preflightMS += msFloor(time.Since(t3))
 
 	dumpMajor := majorOf(di.DumpedFrom)
 	serverMajor := majorOf(srv)
@@ -211,7 +207,7 @@ func (d *drill) execute(ctx context.Context) {
 	d.logf("reading the dump contents")
 	t4 := time.Now()
 	stats, serr := d.readStream(ctx)
-	d.preflightMS += msCeil(time.Since(t4))
+	d.preflightMS += msFloor(time.Since(t4))
 	if stats == nil {
 		stats = &StreamStats{
 			RowsByTable: map[string]int64{}, Checksum: map[string]string{},
@@ -826,14 +822,38 @@ func whichPgRestore() string {
 	return p
 }
 
+// msFloor truncates to the millisecond. Phases are truncated rather than
+// rounded up so that their sum can never exceed the run's own total.
+func msFloor(d time.Duration) int64 {
+	if d <= 0 {
+		return 0
+	}
+	return d.Milliseconds()
+}
+
 // msCeil rounds up, so a drill that finished always reports at least 1 ms
-// rather than a 0 that reads like "nothing was measured".
+// rather than a 0 that reads like "nothing was measured". Only the total uses
+// it: a total that rounds up still leaves room for the phases below it.
 func msCeil(d time.Duration) int64 {
 	ms := d.Milliseconds()
 	if ms == 0 && d > 0 {
 		return 1
 	}
 	return ms
+}
+
+// fillTiming gives overhead whatever the phases did not account for, so the
+// rows on the page always add up to the total. The phases are truncated to the
+// millisecond, which keeps their sum at or below the total; if it ever is not,
+// the total wins, because it is the number the run actually measured.
+func fillTiming(t *Timing, total int64) {
+	phases := t.PreflightMS + t.StartupMS + t.RestoreMS + t.VerifyMS + t.CleanupMS
+	if phases > total {
+		t.PreflightMS = total
+		t.StartupMS, t.RestoreMS, t.VerifyMS, t.CleanupMS = 0, 0, 0, 0
+		phases = total
+	}
+	t.OverheadMS = total - phases
 }
 
 func newRunID() string {

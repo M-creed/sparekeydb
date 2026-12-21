@@ -122,19 +122,33 @@ func TestTimeRowsSumToTotal(t *testing.T) {
 		t.Fatal("the last row is not the total")
 	}
 	var labels []string
-	var shown int64
 	for _, row := range rows {
 		labels = append(labels, row.Label)
+	}
+	// The numbers behind the rows have to account for the run exactly: the
+	// phases plus the overhead equal the total, and no phase may claim more
+	// time than the run took. This is asserted on the milliseconds, not on the
+	// printed strings, because printing rounds to a tenth of a second.
+	tm := r.Timing
+	phases := tm.PreflightMS + tm.StartupMS + tm.RestoreMS + tm.VerifyMS + tm.CleanupMS
+	if phases < 0 || tm.OverheadMS < 0 {
+		t.Fatalf("a phase is negative: %+v", tm)
+	}
+	if phases > tm.TotalMS {
+		t.Errorf("the phases add up to %d ms but the total is %d ms", phases, tm.TotalMS)
+	}
+	if phases+tm.OverheadMS != tm.TotalMS {
+		t.Errorf("phases %d + overhead %d = %d, but the total is %d", phases, tm.OverheadMS, phases+tm.OverheadMS, tm.TotalMS)
+	}
+	// And what the page shows: no row may print more than the total prints.
+	total := parseShownMS(t, rows[len(rows)-1].Value)
+	for _, row := range rows {
 		if row.Total {
 			continue
 		}
-		shown += parseShownMS(t, row.Value)
-	}
-	total := parseShownMS(t, rows[len(rows)-1].Value)
-	// Each row is printed to one decimal, so up to 50 ms per row can drift.
-	slack := 60 * int64(len(rows))
-	if diff := shown - total; diff > slack || diff < -slack {
-		t.Errorf("the rows add up to %d ms but the total says %d ms", shown, total)
+		if got := parseShownMS(t, row.Value); got > total {
+			t.Errorf("row %q shows %d ms, more than the total's %d ms", row.Label, got, total)
+		}
 	}
 	for _, want := range []string{"read the dump", "start the target", "restore", "verification", "remove the target", "total"} {
 		found := false
