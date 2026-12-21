@@ -30,6 +30,15 @@ So SpareKeyDB never claims a backup is complete from dump data alone. Without
 a manifest a clean run is reported as `PASS, UNVERIFIED`: the restore is proven,
 completeness is not.
 
+## Download
+
+Prebuilt binaries for Linux, macOS and Windows (amd64 and arm64) are attached
+to each [release](https://github.com/M-creed/sparekeydb/releases/latest), along
+with a `SHA256SUMS` file.
+
+The binaries are not code-signed, so Windows may warn about them. Check the
+download against `SHA256SUMS` from the same release before running it.
+
 ## Build
 
     go build -o sparekeydb .
