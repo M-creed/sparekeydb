@@ -696,7 +696,7 @@ func (d *drill) startEngine(ctx context.Context) error {
 			}
 			// A scratch database that cannot be created is not a timeout: naming
 			// the real failure sends the reader to the right place.
-			if strings.Contains(err.Error(), "could not create the scratch database") {
+			if errors.Is(err, ErrCreateDatabase) {
 				d.rep.AddReason("target.create_database", SevError,
 					"the scratch database could not be created on the local target", err.Error(), "target.start", "")
 				return err
