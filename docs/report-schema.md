@@ -395,6 +395,8 @@ Stable list. New codes are added, existing ones are not renamed.
 | `manifest.missing` | fail | `--require-manifest` was set and no manifest was supplied. |
 | `manifest.after_dump` | warn | The manifest was captured after the dump, so its counts may include rows the dump cannot have. Fires only when the ordering holds for every time zone the dump host could have been in. |
 | `manifest.stale` | warn | The manifest was captured more than an hour before the dump, counting the widest range of time zones the dump host could have been in. |
+| `restore.interrupted` | error | The run was interrupted (Ctrl-C) or ran out of time before the restore finished. Not an internal fault: the tool did what it was told, and the report says so instead of blaming itself. |
+| `target.create_database` | error | The scratch database could not be created on the local target. Named on its own rather than reported as a target timeout, because the server answered and said no. |
 | `restore.exit_nonzero` | fail | `pg_restore` exited non-zero with no parsed error line. |
 | `restore.errors` | fail | `pg_restore` reported errors not covered by the ignore list. |
 | `restore.missing_role` | fail | `pg_restore` said the target does not have a role the dump's objects belong to. Emitted alongside `restore.errors`, naming the role. |
