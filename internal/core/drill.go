@@ -1126,14 +1126,20 @@ func WriteReports(rep *Report, jsonPath, htmlPath string) error {
 	// when the page is actually on disk. Writing the JSON first let it name an
 	// HTML file whose render or write then failed, and the summary repeated the
 	// claim to the reader.
-	rep.Artifacts = Artifacts{JSON: jsonPath}
+	// Both paths are in the report before anything is rendered. The page embeds
+	// the report, and rendering before Artifacts.HTML was set left the embedded
+	// copy saying artifacts.html: "" while the JSON beside it named the page:
+	// two documents that were supposed to be the same one.
+	rep.Artifacts = Artifacts{JSON: jsonPath, HTML: htmlPath}
 	html, herr := RenderHTML(rep)
 	if herr == nil {
-		if werr := os.WriteFile(htmlPath, []byte(html), 0o644); werr == nil {
-			rep.Artifacts.HTML = htmlPath
-		} else {
+		if werr := os.WriteFile(htmlPath, []byte(html), 0o644); werr != nil {
 			herr = werr
 		}
+	}
+	if herr != nil {
+		// There is no page on disk, so no report may name one.
+		rep.Artifacts.HTML = ""
 	}
 	b, err := json.MarshalIndent(rep, "", "  ")
 	if err != nil {
