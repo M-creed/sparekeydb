@@ -1,0 +1,42 @@
+name: Bug report
+description: Something went wrong running sparekeydb.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time. Please do not paste a connection string with a
+        password in it, and do not attach a dump with real data.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you ran, and what it did instead of what you expected.
+    validations:
+      required: true
+  - type: textarea
+    id: report
+    attributes:
+      label: The report
+      description: |
+        If the drill wrote a report, paste the JSON, or the whole page if the
+        problem is how it looks. Both are safe to share: the tool redacts the
+        password from the connection string it records.
+      render: json
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The output of `sparekeydb version`.
+    validations:
+      required: true
+  - type: input
+    id: platform
+    attributes:
+      label: Platform
+      description: OS and architecture, for example macOS 15 arm64 or Windows 11 amd64.
+  - type: textarea
+    id: postgres
+    attributes:
+      label: PostgreSQL versions
+      description: The version the dump came from and the version it was restored into.

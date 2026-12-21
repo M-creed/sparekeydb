@@ -1,0 +1,16 @@
+name: Feedback or question
+description: Ask something, or say what would make this useful to you.
+labels: ["feedback"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Anything is fair here: a question about the report, a check you wish
+        existed, a part of the page that made no sense. If you found a bug
+        instead, the bug report template asks for the details that help.
+  - type: textarea
+    id: message
+    attributes:
+      label: What is on your mind
+    validations:
+      required: true
