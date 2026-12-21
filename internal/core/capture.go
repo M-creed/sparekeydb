@@ -330,13 +330,38 @@ func identFor(m *Manifest, table string) string {
 }
 
 // quoteIdentPath quotes a possibly schema-qualified name the way PostgreSQL
-// needs it: every part in double quotes, embedded quotes doubled. A name that
-// already carries quotes is left alone.
+// needs it: every part in double quotes, embedded quotes doubled.
+//
+// It parses rather than guesses. A name can arrive already quoted, from a dump
+// listing that writes public."MixedCaseOrders"; stripping the quotes off the
+// whole string would leave public, then a stray quote, then the table - a COPY
+// statement with an unclosed quote, which fails and leaves that table's data
+// uncompared. So the name is split on the dots that are outside double quotes,
+// each part loses its own surrounding quotes, and each part is quoted again
+// with any embedded quote doubled.
 func quoteIdentPath(name string) string {
-	if strings.Contains(name, "\"") {
-		return name
+	var parts []string
+	var cur strings.Builder
+	inQuotes := false
+	for i := 0; i < len(name); i++ {
+		c := name[i]
+		switch {
+		case c == '"':
+			// A doubled quote inside a quoted part is an escaped quote.
+			if inQuotes && i+1 < len(name) && name[i+1] == '"' {
+				cur.WriteByte('"')
+				i++
+				continue
+			}
+			inQuotes = !inQuotes
+		case c == '.' && !inQuotes:
+			parts = append(parts, cur.String())
+			cur.Reset()
+		default:
+			cur.WriteByte(c)
+		}
 	}
-	parts := strings.Split(name, ".")
+	parts = append(parts, cur.String())
 	for i, p := range parts {
 		parts[i] = "\"" + strings.ReplaceAll(p, "\"", "\"\"") + "\""
 	}

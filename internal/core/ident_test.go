@@ -40,8 +40,21 @@ func TestQuoteIdentPath(t *testing.T) {
 	cases := map[string]string{
 		"public.t":           `"public"."t"`,
 		"public.MyTable":     `"public"."MyTable"`,
-		`public."My Table"`:  `public."My Table"`,
+		`public."My Table"`:  `"public"."My Table"`,
 		"odd schema.odd tbl": `"odd schema"."odd tbl"`,
+		// A dump listing writes a mixed-case table already quoted. Leaving the
+		// whole string alone produced a COPY with an unclosed quote, so the
+		// table was never compared; each part has to be re-quoted on its own.
+		`public."MixedCaseOrders"`: `"public"."MixedCaseOrders"`,
+		`"MixedCaseOrders"`:        `"MixedCaseOrders"`,
+		// A dot inside a quoted part is part of the name, not a separator.
+		`public."a.b"`: `"public"."a.b"`,
+		// An escaped quote inside a quoted part survives, doubled once more.
+		`public."we""ird"`: `"public"."we""ird"`,
+		// normalizeName trims the quotes off the ends of the whole string, so
+		// this is what the drill actually hands over for a quoted mixed-case
+		// table: one quote, unbalanced. It still has to come out quoted.
+		`public."MixedCaseOrders`: `"public"."MixedCaseOrders"`,
 	}
 	for in, want := range cases {
 		if got := quoteIdentPath(in); got != want {
