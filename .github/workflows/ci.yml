@@ -1,8 +1,9 @@
 name: ci
 
 # Runs on every push to main and on every pull request: vet, build, version,
-# unit tests. It does not run the drill itself - test/smoke.sh needs a live
-# PostgreSQL server and pg_restore, which the release workflow's machine does
+# unit tests, and the capture tests, which need a real server and get one from
+# the service below. It does not run the whole drill - test/smoke.sh needs
+# pg_restore and a target of its own, which the release workflow's machine does
 # not provide for free.
 
 on:
@@ -17,6 +18,22 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-24.04
+    # The capture half writes the manifest, and a manifest that is missing a
+    # count or a digest proves less than the run it feeds. Those tests need a
+    # real server, so CI brings one up and points the tests at it; without the
+    # DSN they skip, which is how they came to have no coverage at all.
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: sparekeydb
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     steps:
       - uses: actions/checkout@v4
 
@@ -35,4 +52,6 @@ jobs:
         run: /tmp/sparekeydb version
 
       - name: go test
+        env:
+          SPAREKEYDB_TEST_DSN: postgres://postgres:sparekeydb@127.0.0.1:5432/postgres
         run: go test ./...
