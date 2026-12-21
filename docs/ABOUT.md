@@ -78,6 +78,8 @@ sparekeydb run --dump shop-2026-12-20.dump \
   --target local --dsn postgres://postgres@127.0.0.1:5432/scratch
 ```
 
+The database named in `--dsn` has to exist already - it is only how SpareKeyDB reaches the server. The restore itself goes into a scratch database the tool creates and drops next to it, so nothing in `scratch` is touched. If that database is missing the run stops with `environment.target_timeout`, which is the same code you get when a server never answers.
+
 Useful flags on `run`: `--require-manifest` turns an unverified pass into a failure for a pipeline that will not accept an unproven backup, `--timeout` bounds the whole drill (15 minutes by default), `--keep-container` leaves the container for inspection, and `--ignore-error REGEX` silences one class of restore error without silencing the checks.
 
 ## 🚦 The four verdicts
