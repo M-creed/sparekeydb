@@ -320,7 +320,7 @@ accepted connection), `kept` (true when `--keep-container` left it running).
 | --- | --- |
 | `started_at`, `duration_ms` | The restore's own clock. Nothing else is inside this number. |
 | `command` | The exact argv, password redacted to `****`. |
-| `exit_code` | `pg_restore`'s exit status, or `-1` if it did not exit normally. |
+| `exit_code` | `pg_restore`'s exit status, or `-1` if it did not exit normally. A plain SQL dump is replayed with `ON_ERROR_STOP=0`, so `psql` exits 0 however many errors it printed; when errors were parsed and the command still exited 0, `exit_code` is recorded as 1 and a note says why, so the code never disagrees with `status`. |
 | `status` | `clean`, `errors_ignored`, `failed`, `timeout`, `not_run`. |
 | `jobs`, `stderr_bytes` | `--jobs` value, and the size of the captured stderr. |
 | `errors_total` / `errors_ignored` / `warnings_total` | Counts. `errors_total` includes ignored ones. |
