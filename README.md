@@ -59,8 +59,11 @@ the image.
     ./sparekeydb run --dump shop.dump --manifest shop-counts.json
 
 Capture and dump should happen back to back. Rows written between the two show
-up as mismatches that are not the backup's fault, so a manifest captured more
-than an hour before the dump is flagged as `manifest.stale`.
+up as mismatches that are not the backup's fault, so a manifest captured well
+before the dump is flagged as `manifest.stale`. The archive records the dump
+host's local time and no time zone, so the comparison covers every zone the
+dump could have been made in and only fires when the gap holds for all of
+them.
 
 `capture --digests` also hashes each table's data, which catches a dump with the
 right number of rows and the wrong contents:
