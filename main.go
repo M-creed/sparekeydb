@@ -319,7 +319,7 @@ func printSummary(rep *core.Report, quiet bool) {
 // says the dump is missing data, the second says this run proved nothing about
 // it. Each gets its own words.
 func completenessLines(rep *core.Report) []string {
-	if rep.Run.Completeness != core.CompletenessUnverified {
+	if rep.Run.Completeness == core.CompletenessVerified {
 		return nil
 	}
 	switch rep.CompletenessOutcome() {

@@ -63,7 +63,7 @@ func TestQuietKeepsWarnings(t *testing.T) {
 // which contradicts the reasons printed just above it.
 func TestCompletenessLinesNameTheRightStory(t *testing.T) {
 	mismatch := &core.Report{
-		Run:      core.RunInfo{Completeness: core.CompletenessUnverified},
+		Run:      core.RunInfo{Completeness: core.CompletenessFailed},
 		Manifest: &core.ManifestInfo{},
 		Verification: core.Verification{Checks: []core.Check{
 			{ID: "verify.completeness", Status: core.StatusFail},
