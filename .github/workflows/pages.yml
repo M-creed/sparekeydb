@@ -1,0 +1,41 @@
+name: pages
+
+# Publishes site/ to GitHub Pages. The site lives in its own directory so the
+# repository root can hold the code, the tests and the docs without any of it
+# being served.
+#
+# The branch-folder picker in Settings only offers / and /docs, so a workflow is
+# the only way to publish site/. This job keeps running on every push to main;
+# the Pages source in Settings has to be "GitHub Actions" for it to be used.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# No workflow-wide permissions: the deploy job asks for what it needs.
+permissions: {}
+
+# One deployment at a time, and never cancel one that is already publishing.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      pages: write # publish the artefact
+      id-token: write # prove to Pages that this job is the one deploying
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5
+      - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3.0.1
+        with:
+          path: site
+      - id: deployment
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4.0.5
