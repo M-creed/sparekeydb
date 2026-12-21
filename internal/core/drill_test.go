@@ -635,12 +635,12 @@ func TestManifestForAnotherDatabaseFails(t *testing.T) {
 	}
 	var found *Reason
 	for i := range rep.Run.FailureReasons {
-		if rep.Run.FailureReasons[i].Code == "manifest.wrong_database" {
+		if rep.Run.FailureReasons[i].Code == "dump.database_mismatch" {
 			found = &rep.Run.FailureReasons[i]
 		}
 	}
 	if found == nil {
-		t.Fatalf("no manifest.wrong_database reason: %+v", rep.Run.FailureReasons)
+		t.Fatalf("no dump.database_mismatch reason: %+v", rep.Run.FailureReasons)
 	}
 	for _, want := range []string{"shop", "h1_src"} {
 		if !strings.Contains(found.Detail, want) {
@@ -667,7 +667,7 @@ func TestExpectDatabase(t *testing.T) {
 	}
 	ok := false
 	for _, r := range rep.Run.FailureReasons {
-		if r.Code == "manifest.wrong_database" && strings.Contains(r.Detail, "prod") && strings.Contains(r.Detail, "shop") {
+		if r.Code == "dump.database_mismatch" && strings.Contains(r.Detail, "prod") && strings.Contains(r.Detail, "shop") {
 			ok = true
 		}
 	}
@@ -686,7 +686,7 @@ func TestExpectDatabase(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, r := range rep.Run.FailureReasons {
-		if r.Code == "manifest.wrong_database" {
+		if r.Code == "dump.database_mismatch" {
 			t.Fatalf("a matching database still failed: %+v", r)
 		}
 	}

@@ -203,7 +203,7 @@ func (d *drill) execute(ctx context.Context) {
 		// --expect-database is about the dump itself, so it is checked here,
 		// with or without a manifest to compare against.
 		if d.opts.ExpectDatabase != "" && h.DBName != "" && h.DBName != d.opts.ExpectDatabase {
-			rep.AddReason("manifest.wrong_database", SevFail,
+			rep.AddReason("dump.database_mismatch", SevFail,
 				"the dump is not from the database you expected",
 				"expected "+d.opts.ExpectDatabase+", dump: "+h.DBName,
 				"manifest", h.DBName)
@@ -356,7 +356,7 @@ func (d *drill) execute(ctx context.Context) {
 		case archiveDB == "":
 			rep.Notes = append(rep.Notes, "the dump records no database name, so the pairing between this dump and the manifest could not be checked")
 		case m.Source.Database != "" && archiveDB != m.Source.Database:
-			rep.AddReason("manifest.wrong_database", SevFail,
+			rep.AddReason("dump.database_mismatch", SevFail,
 				"the manifest describes a different database than the dump",
 				"manifest: "+m.Source.Database+", dump: "+archiveDB+"; a manifest captured on another database cannot prove anything about this dump",
 				"manifest", archiveDB)

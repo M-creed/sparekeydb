@@ -387,7 +387,7 @@ var reasonOrder = []string{
 	"target.start",
 	"environment.target_timeout",
 	"environment.tool_missing",
-	"manifest.wrong_database",
+	"dump.database_mismatch",
 	"manifest.invalid",
 	"verify.check_skipped",
 	"verify.rowcounts_uncounted",
