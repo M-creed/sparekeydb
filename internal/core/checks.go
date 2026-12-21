@@ -928,7 +928,11 @@ func (c *Checker) checkChecksumsInner(ctx context.Context) (Check, []Reason) {
 			ch.Detail = "--checksum-tables named " + strings.Join(c.ChecksumRequested, ", ") +
 				", and none of them could be compared, so no table data was checked"
 		default:
-			ch.Detail = "no table was small enough to checksum; set --checksum-tables to force one, or capture a manifest with --digests"
+			// --checksum-tables cannot force a table the sample left out: the
+			// sample only holds tables whose data fit the per-table cap, and the
+			// flag narrows that list rather than raising the cap. The advice has
+			// to name a lever that exists.
+			ch.Detail = "no table was small enough to checksum; the sample only covers tables whose data fits the per-table cap, so --checksum-tables cannot add one. Capture a manifest with --digests to compare data instead"
 		}
 		return ch, nil
 	}
