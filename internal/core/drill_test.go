@@ -16,6 +16,7 @@ type drillEngine struct {
 	dbname    string
 	tocErr    error
 	tables    string
+	stream    string
 	seqOwners string
 	sequences string
 	maxValue  string
@@ -51,6 +52,9 @@ func (e *drillEngine) ListTOC(ctx context.Context, _ string, format string) (str
 
 // SQLStream is the dump's own SQL, which is what the drill counts rows from.
 func (e *drillEngine) SQLStream(ctx context.Context, dumpRef, format string) (io.ReadCloser, error) {
+	if e.stream != "" {
+		return io.NopCloser(strings.NewReader(e.stream)), nil
+	}
 	return io.NopCloser(strings.NewReader(`--
 -- PostgreSQL database dump
 --
