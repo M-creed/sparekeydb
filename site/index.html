@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SpareKeyDB — verify the backup on your disk</title>
-<meta name="description" content="SpareKeyDB restores your PostgreSQL dump into a throwaway container with no network at all, proves the data landed, and writes a report you can hand to anyone. No account. No cloud. AGPL-3.0.">
+<meta name="description" content="SpareKeyDB restores your PostgreSQL dump into a throwaway container with no network at all, checks the restore, and proves completeness when you have a manifest. It writes a report you can hand to anyone. No account. No cloud. AGPL-3.0.">
 <meta name="theme-color" content="#07090d">
 <link rel="icon" href="logo.svg" type="image/svg+xml">
 <link rel="canonical" href="https://sparekeydb.fs.kg/">
 <meta property="og:title" content="SpareKeyDB — verify the backup on your disk">
-<meta property="og:description" content="Restores your PostgreSQL dump, proves the data landed, writes a report you can hand to anyone. No account. No cloud.">
+<meta property="og:description" content="Restores your PostgreSQL dump, checks the restore, proves completeness when you have a manifest, and writes a report you can hand to anyone. No account. No cloud.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://sparekeydb.fs.kg/">
 <meta property="og:image" content="https://sparekeydb.fs.kg/logo.svg">
@@ -265,7 +265,7 @@
   <div class="pill"><span class="d"></span>Open source · AGPL-3.0 · PostgreSQL</div>
   <h1>SpareKeyDB</h1>
   <p class="lead">Verify the backup on your disk.</p>
-  <p class="sub">Restores your PostgreSQL dump into a throwaway container with no network at all, proves the data landed, and writes a report you can hand to anyone. No account. No cloud.</p>
+  <p class="sub">Restores your PostgreSQL dump into a throwaway container with no network at all, checks the restore, and proves completeness when you have a manifest. It writes a report you can hand to anyone. No account. No cloud.</p>
   <div class="cta">
     <a class="btn btn-p" href="https://github.com/M-creed/sparekeydb/releases"><svg viewBox="0 0 24 24"><path d="M12 3v12"/><path d="M7 11l5 5 5-5"/><path d="M5 21h14"/></svg>Download binary</a>
     <a class="btn btn-g" href="https://github.com/M-creed/sparekeydb"><svg viewBox="0 0 24 24"><path d="M12 .5C5.7.5.5 5.7.5 12a11.5 11.5 0 0 0 7.9 10.9c.6.1.8-.2.8-.6v-2c-3.2.7-3.9-1.5-3.9-1.5-.5-1.3-1.3-1.7-1.3-1.7-1.1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.8-1.6-2.6-.3-5.3-1.3-5.3-5.8 0-1.3.5-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.3 1.2a11.4 11.4 0 0 1 6 0C17.3 4.5 18.3 4.8 18.3 4.8c.6 1.6.2 2.8.1 3.1.8.8 1.2 1.8 1.2 3.1 0 4.5-2.7 5.5-5.3 5.8.4.4.8 1.1.8 2.2v3.3c0 .4.2.7.8.6A11.5 11.5 0 0 0 23.5 12C23.5 5.7 18.3.5 12 .5z"/></svg>View on GitHub</a>
@@ -309,7 +309,7 @@
 
 <div class="proof">
   <div class="pf"><div class="n">9<small>checks</small></div><div class="d">Every run checks the dump version, connect, tables, row counts, sequences, extensions, checksums, constraints and completeness.</div></div>
-  <div class="pf"><div class="n">4<small>verdicts</small></div><div class="d">PASS, PASS, UNVERIFIED, FAIL or COULD NOT RUN. Never a green light the backup did not earn.</div></div>
+  <div class="pf"><div class="n">4<small>verdicts</small></div><div class="d">PASS / PASS, UNVERIFIED / FAIL / COULD NOT RUN. Never a green light the backup did not earn.</div></div>
   <div class="pf"><div class="n">0<small>bytes uploaded</small></div><div class="d">Nothing is uploaded: the restore runs in a container on the machine that ran the drill, and the report is written there too.</div></div>
 </div>
 
@@ -341,7 +341,7 @@
 ./sparekeydb version</span>
         <button class="copy"><svg viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg><span>copy</span></button>
       </div>
-      <p class="tx">You need <code>pg_restore</code> on your PATH, and Docker if you use the Docker target.</p>
+      <p class="tx">For the Docker target you need Docker and nothing else: the <code>pg_restore</code> client runs inside the image. For the local target you need <code>pg_restore</code>, <code>psql</code> and <code>pg_dump</code> on your PATH.</p>
     </section>
 
     <section id="quickstart">
@@ -410,7 +410,7 @@
     <section id="limits">
       <h2>Limitations, stated plainly</h2>
       <div class="limits">
-        <div class="lim"><b>PostgreSQL only</b><span>The MVP targets Postgres dumps.</span></div>
+        <div class="lim"><b>PostgreSQL only</b><span>PostgreSQL dumps only, for now.</span></div>
         <div class="lim"><b>A dump cannot prove its own completeness</b><span>Only <code>capture</code> can, which is why the manifest exists. Without it you get <code>pass_unverified</code> and that is the honest answer.</span></div>
         <div class="lim"><b><code>--no-owner</code> hides role problems</b><span>Restoring without ownership makes a missing role invisible; SpareKeyDB warns (<code>restore.roles_missing</code>) even then.</span></div>
         <div class="lim"><b>Docker target tested on Linux only</b><span>Verified on postgres:16 on Linux with Docker. Docker Desktop for macOS and Windows, Podman and rootless Docker are untested.</span></div>
@@ -422,7 +422,7 @@
 </div>
 
 <footer>
-  <span>AGPL-3.0 · PostgreSQL · runs offline</span>
+  <span>AGPL-3.0 · PostgreSQL · offline after the first image pull</span>
   <div class="r"><a href="https://github.com/M-creed/sparekeydb">GitHub</a><a href="https://github.com/M-creed/sparekeydb/releases">Releases</a><a href="https://github.com/M-creed/sparekeydb/blob/main/docs/ABOUT.md">Docs</a></div>
 </footer>
 <script>
