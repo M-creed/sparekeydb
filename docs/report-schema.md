@@ -395,6 +395,7 @@ Stable list. New codes are added, existing ones are not renamed.
 | `verify.connect_failed` | fail | The restored database refused queries. |
 | `verify.table_missing` | fail | A table the source had is absent after restore. |
 | `verify.table_count_mismatch` | fail | Table count differs. |
+| `verify.table_extra` | warn | The restored database holds tables the manifest does not name, which is what a manifest captured on another database looks like. The tables are named and the message ends with the remedy: capture the manifest against the same database this dump came from. The check warns, so the drill steps down to `pass_unverified`. |
 | `verify.rowcount_mismatch` | fail | A table has a different row count than the manifest or the dump. |
 | `verify.sequence_mismatch` | fail | A sequence's position is behind the data. |
 | `verify.extension_missing` | fail | An extension is not installed after restore. |
