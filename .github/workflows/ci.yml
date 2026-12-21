@@ -59,6 +59,19 @@ jobs:
           SPAREKEYDB_REQUIRE_CAPTURE_TESTS: "1"
         run: go test ./...
 
+  # The four mistakes this catches all shipped once: a doc naming a version the
+  # source no longer declares, an example report from an older binary, a page
+  # whose embedded JSON disagreed with the file beside it, and a file committed
+  # under a staged-upload name like "drill (2).go". Each one is mechanical, so
+  # each one can be refused mechanically.
+  release-check:
+    name: release-check
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: every version string, example and embedded report matches the source
+        run: python3 scripts/release-check.py
+
   binaries:
     # The binary has to run on each platform it is released for, and a
     # cross-build only proves it compiles. Item 7 of the 0.1.6 audit: real
