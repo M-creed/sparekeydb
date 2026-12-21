@@ -390,7 +390,7 @@ Stable list. New codes are added, existing ones are not renamed.
 | `restore.exit_nonzero` | fail | `pg_restore` exited non-zero with no parsed error line. |
 | `restore.errors` | fail | `pg_restore` reported errors not covered by the ignore list. |
 | `restore.missing_role` | fail | `pg_restore` said the target does not have a role the dump's objects belong to. Emitted alongside `restore.errors`, naming the role. |
-| `restore.roles_missing` | warn | The dump's objects belong to roles the target does not have. Emitted even under `--no-owner --no-acl`, where `pg_restore` stays silent, so the report says what was not restored. |
+| `restore.roles_missing` | warn | The dump's objects belong to roles the target does not have. Emitted even under `--no-owner --no-acl`, where `pg_restore` stays silent, so the report says what was not restored. The count comes from the roles named as object owners in the dump; a role named only in a grant is not counted, and the message says so. |
 | `restore.timeout` | error | The restore exceeded `--timeout`. |
 | `verify.connect_failed` | fail | The restored database refused queries. |
 | `verify.table_missing` | fail | A table the source had is absent after restore. |
