@@ -16,9 +16,9 @@ except pulling the Postgres image when Docker needs it.
 
 ## Why it takes two commands
 
-`pg_restore` carries on after an error and still exits non-zero with the data
-half loaded. A tool that only looks at the exit status will call a broken backup
-a clean drill.
+`pg_restore` carries on after an error, and its exit code alone cannot tell a
+half-loaded restore from a clean one: it reports errors and keeps going. A tool
+that only looks at the exit status will call a broken backup a clean drill.
 
 Worse, a dump can be missing data and still look perfect: taken with
 `--exclude-table-data`, or cut short by a backup script that swallowed its own
@@ -55,7 +55,7 @@ and confirm, or clear the quarantine flag yourself:
 
     go build -o sparekeydb .
 
-Go 1.22 or newer, no third party modules. `pg_restore`, `psql` and `pg_dump`
+Go 1.26 or newer, no third party modules. `pg_restore`, `psql` and `pg_dump`
 must be on PATH for the local target; the docker target uses the client inside
 the image.
 
