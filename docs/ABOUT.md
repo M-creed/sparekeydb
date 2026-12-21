@@ -130,7 +130,7 @@ Both contain: the verdict and exit code, the failure reasons with their codes, t
 - **Plain SQL dumps** are restored with `psql -f`, and errors are parsed from its stderr, which is less precise than `pg_restore`'s output.
 - **Row counts are exact.** `count(*)` on both sides is the price of a real comparison, and it is slower than an estimate on a very large database.
 - **Without `--digests`**, a manifest proves the row counts, not the row contents. A dump with the right counts and the wrong values passes.
-- **Checksums are sampled.** They cover the manifest's digests, or at most three tables under 64 MB when there is no manifest.
+- **Checksums are sampled.** They cover the manifest's digests, or at most three tables under 64 MiB when there is no manifest.
 - **The dump is decompressed twice**, once for expectations and once for the restore.
 - **Ownership and ACLs are off by default** (`--no-owner --no-acl`), because a fresh server has no roles; pass `--preserve-owner` when you want them restored and their errors reported.
 - **The Docker target needs the image**, so the first run pulls `postgres:16` over the network. After that, the drill makes no network calls.

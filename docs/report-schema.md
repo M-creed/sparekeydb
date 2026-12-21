@@ -62,7 +62,7 @@ Design rules behind the shape:
 | `digest_skipped` | Tables that were too large to hash, with the reason. |
 
 `capture --digests` hashes every table under the size cap; `--digest-tables`
-names specific ones; `--digest-max-bytes` moves the cap (default 512 MB).
+names specific ones; `--digest-max-bytes` moves the cap (default 512 MiB).
 
 ## Top-level JSON
 
