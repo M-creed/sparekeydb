@@ -362,6 +362,10 @@ func humanMS(ms int64) string {
 	}
 }
 
+// humanBytes prints a size the way the number was measured: binary units, so
+// the label says MiB rather than MB. The divisor is 1024 and stays 1024; only
+// the word changed, which means every size this tool has ever printed keeps its
+// number and finally carries a unit that means what it says.
 func humanBytes(b int64) string {
 	const unit = 1024
 	if b < unit {
@@ -372,7 +376,7 @@ func humanBytes(b int64) string {
 		div *= unit
 		exp++
 	}
-	return fmt.Sprintf("%.1f %cB", float64(b)/float64(div), "KMGT"[exp])
+	return fmt.Sprintf("%.1f %ciB", float64(b)/float64(div), "KMGT"[exp])
 }
 
 func shortHash(s string) string {

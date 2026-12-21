@@ -312,3 +312,23 @@ func TestHeroNamesWhatIsUnproven(t *testing.T) {
 		})
 	}
 }
+
+// Sizes are binary and now say so. The divisor stays 1024, so every number the
+// tool has already printed is unchanged and only the unit is honest.
+func TestHumanBytesSaysMiB(t *testing.T) {
+	cases := map[int64]string{
+		0:         "0 B",
+		1023:      "1023 B",
+		2048:      "2.0 KiB",
+		5610008:   "5.4 MiB",
+		512 << 20: "512.0 MiB",
+		64 << 20:  "64.0 MiB",
+		3 << 30:   "3.0 GiB",
+		2 << 40:   "2.0 TiB",
+	}
+	for in, want := range cases {
+		if got := humanBytes(in); got != want {
+			t.Errorf("humanBytes(%d) = %q, want %q", in, got, want)
+		}
+	}
+}
