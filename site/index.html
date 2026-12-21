@@ -353,7 +353,7 @@
           <h3>Capture what the source holds, at backup time</h3>
           <div class="codeblock">
             <span class="pr">$</span>
-            <span class="ln">sparekeydb capture <span class="fg"><em>--dsn</em> postgres://user:pass@host:5432/prod</span> <span class="fg"><em>--out</em> prod-2026-12-21.manifest.json</span> <span class="fg"><em>--digests</em></span></span>
+            <span class="ln">sparekeydb capture <span class="fg"><em>--dsn</em> postgres://user:pass@host:5432/prod</span> <span class="fg"><em>--out</em> shop-counts.json</span> <span class="fg"><em>--digests</em></span></span>
             <button class="copy"><svg viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg><span>copy</span></button>
           </div>
         </div>
@@ -364,7 +364,7 @@
           <h3>Restore and verify, whenever you want to know</h3>
           <div class="codeblock">
             <span class="pr">$</span>
-            <span class="ln">sparekeydb run <span class="fg"><em>--dump</em> shop.dump</span> <span class="fg"><em>--manifest</em> prod-2026-12-21.manifest.json</span> <span class="fg"><em>--target</em> docker</span> <span class="fg"><em>--image</em> postgres:16</span></span>
+            <span class="ln">sparekeydb run <span class="fg"><em>--dump</em> shop.dump</span> <span class="fg"><em>--manifest</em> shop-counts.json</span> <span class="fg"><em>--target</em> docker</span> <span class="fg"><em>--image</em> postgres:16</span></span>
             <button class="copy"><svg viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg><span>copy</span></button>
           </div>
         </div>
