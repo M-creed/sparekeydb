@@ -1110,9 +1110,28 @@ func (c *Checker) checkConstraintsInner(ctx context.Context) (Check, []Reason) {
 	// nothing had compared them.
 	// A plain SQL dump has no archive listing, but its own statements name the
 	// indexes and constraints it holds, so the presence half can still run.
+	// The archive listing prints a name with a space in it unquoted, so
+	// "CONSTRAINT public Mixed Case Mixed Case_pkey postgres" cannot say where
+	// the table ends and the constraint begins; the dump's own statements can.
+	// They are preferred when they name any of these objects, and the listing
+	// is the fallback for a dump whose statements could not be read.
 	objects := c.TOC
 	if objects == nil {
 		objects = c.DumpObjects
+	}
+	// The archive listing prints a name with a space in it unquoted, so
+	// "CONSTRAINT public Mixed Case Mixed Case_pkey postgres" cannot say where
+	// the table ends and the constraint begins: it read the constraint as
+	// "Case" and reported a healthy dump's constraint missing. The dump's own
+	// statements name it without ambiguity, so they name the constraints
+	// whenever they were read; the listing still says whether there was a list
+	// to compare at all.
+	constraintNames := []string{}
+	if objects != nil {
+		constraintNames = objects.ConstraintNames
+	}
+	if c.TOC != nil && c.DumpObjects != nil && len(c.DumpObjects.ConstraintNames) > 0 {
+		constraintNames = c.DumpObjects.ConstraintNames
 	}
 	var missing []string
 	presenceChecked := true
@@ -1134,7 +1153,7 @@ func (c *Checker) checkConstraintsInner(ctx context.Context) (Check, []Reason) {
 			}
 			presenceNote += "the restored database's constraint list could not be read: " + err.Error()
 		} else {
-			missing = append(missing, missingNames(objects.ConstraintNames, have, "constraint")...)
+			missing = append(missing, missingNames(constraintNames, have, "constraint")...)
 		}
 	}
 	for _, m := range missing {
@@ -1145,7 +1164,7 @@ func (c *Checker) checkConstraintsInner(ctx context.Context) (Check, []Reason) {
 	if objects != nil {
 		expected = fmt.Sprintf("0 invalid, %s and %s present",
 			countPhrase(len(objects.IndexNames), "index", "indexes"),
-			countPhrase(len(objects.ConstraintNames), "constraint", "constraints"))
+			countPhrase(len(constraintNames), "constraint", "constraints"))
 	}
 	actual := fmt.Sprintf("%s, %s, %d missing",
 		countPhrase(int(badIdx), "invalid index", "invalid indexes"),
