@@ -60,6 +60,7 @@ Design rules behind the shape:
 | `digests` | Optional. sha256 over the table's rows as sorted PostgreSQL COPY text, computed the same way on the restored side. Catches a dump that has the right number of rows and the wrong contents. |
 | `digest_algorithm` | `sha256-copy-sorted`. |
 | `digest_skipped` | Tables that were too large to hash, with the reason. |
+| `digest_requested` | Optional. The tables `--digest-tables` named, recorded whether or not the source had them, so a reader can see what was asked for. `--digest-tables` implies `--digests`, and a name the source does not have is reported in the log instead of being dropped in silence. |
 | `rows_by_table` | Required to prove completeness, per table. A manifest that names a table and carries no count for it can prove the restore but not that the dump held everything the source had; the drill names each such table, reports `pass_unverified`, and records `completeness: unverified`. |
 
 `capture --digests` hashes every table under the size cap; `--digest-tables`
