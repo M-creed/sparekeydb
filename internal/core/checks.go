@@ -1119,8 +1119,17 @@ func (c *Checker) checkCompleteness(ctx context.Context) (Check, []Reason) {
 		countPhrase(len(m.Sequences), "sequence", "sequences"))
 	ch.Detail = fmt.Sprintf("the restored database matches a manifest taken on %s at %s",
 		orDash(m.Source.Database), orDash(m.CapturedAt))
-	if len(m.Digests) > 0 {
-		ch.Detail += ", with data digests on " + countPhrase(len(m.Digests), "table", "tables")
+	// The clause describes what this run compared, not what the manifest holds.
+	// It used to say "with data digests on N tables" whenever the manifest
+	// carried digests, including under --no-checksum, where no digest was
+	// compared at all.
+	switch {
+	case c.SkipChecksums:
+		ch.Detail += ", with no data digests compared (--no-checksum)"
+	case len(c.ChecksumTables) > 0:
+		ch.Detail += ", with data digests compared on " + countPhrase(len(c.ChecksumTables), "table", "tables")
+	case len(m.Digests) > 0:
+		ch.Detail += ", with no data digests compared"
 	}
 	ch.Status = StatusPass
 
