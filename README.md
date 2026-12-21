@@ -36,8 +36,20 @@ Prebuilt binaries for Linux, macOS and Windows (amd64 and arm64) are attached
 to each [release](https://github.com/M-creed/sparekeydb/releases/latest), along
 with a `SHA256SUMS` file.
 
-The binaries are not code-signed, so Windows may warn about them. Check the
-download against `SHA256SUMS` from the same release before running it.
+Check the download against `SHA256SUMS` from the same release before running it:
+
+    sha256sum -c SHA256SUMS
+
+Every binary also carries a build-provenance attestation, which records the
+commit and the workflow it was built from:
+
+    gh attestation verify sparekeydb_v0.1.3_linux_amd64 --repo M-creed/sparekeydb
+
+The binaries are not code-signed. Windows may warn about them. macOS blocks the
+darwin binaries the first time they run: right-click the file, choose **Open**
+and confirm, or clear the quarantine flag yourself:
+
+    xattr -d com.apple.quarantine ./sparekeydb_v0.1.3_darwin_arm64
 
 ## Build
 
