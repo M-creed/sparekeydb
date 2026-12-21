@@ -249,6 +249,7 @@ statements, which leaves nothing open and is caught only by the restore.
 | `duration_ms` | int | Wall clock for the whole drill: startup, restore, verification, cleanup. Always equals `timing.total_ms`. |
 | `result` | enum | `pass`, `pass_unverified`, `fail`, `error`. See verdicts below. |
 | `exit_code` | int | `0` pass, `1` fail, `2` error, `3` restored but completeness unverified. |
+| `toc` | object or null | The archive listing's own counts. `null` when the listing was never read: a listing that failed is not a dump with zero tables, and a zero there would be a measurement the run never took. A plain SQL dump has no listing, so its counts come from its own statements and the object is present. Older reports always carry an object; a reader that assumes that must handle `null`. |
 | `completeness` | enum | `verified` when a manifest was compared against, `unverified` otherwise. |
 | `failure_reasons[]` | object[] | Ordered by severity, then by when they were detected. Empty on a pass. |
 
@@ -302,7 +303,7 @@ username, no paths outside the dump and the artifacts.
 | `compression` | `none`, `gzip`, `lz4`, `zstd`, `unknown`. |
 | `dumped_from_version` / `dumped_by_version` | Server and pg_dump versions from the archive header. |
 | `dump_date` | When the dump was taken, as the archive records it: the dump host's local wall clock, marked as such. The archive stores no time zone, and `pg_restore` prints that value with the zone of whichever machine reads it, so the report does not claim one. |
-| `toc` | Counts from the dump's table of contents: entries, tables, sequences, extensions, schemas, large objects, functions, indexes. The dump's own statement of what it holds. |
+| `toc` | Counts from the dump's table of contents: entries, tables, sequences, extensions, schemas, large objects, functions, indexes. The dump's own statement of what it holds. `null` when the listing was never read; see the note in the top-level table. |
 | `expected_source` | `manifest` or `dump`: what `expected` was derived from. |
 | `expected` | What should land: table count, rows per table, rows total. |
 
