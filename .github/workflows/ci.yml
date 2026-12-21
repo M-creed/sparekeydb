@@ -54,4 +54,7 @@ jobs:
       - name: go test
         env:
           SPAREKEYDB_TEST_DSN: postgres://postgres:sparekeydb@127.0.0.1:5432/postgres
+          # A skipped capture test reads like a passing one. Here they are
+          # required: if the server is missing, the run fails instead.
+          SPAREKEYDB_REQUIRE_CAPTURE_TESTS: "1"
         run: go test ./...
