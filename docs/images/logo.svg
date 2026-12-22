@@ -1,8 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect x="4" y="4" width="56" height="56" rx="14" fill="#0d1117"/>
-  <ellipse cx="30" cy="17" rx="15" ry="5.5" fill="none" stroke="#58a6ff" stroke-width="3.5"/>
-  <path d="M15 17v21c0 3 6.7 5.5 15 5.5s15-2.5 15-5.5V17" fill="none" stroke="#58a6ff" stroke-width="3.5"/>
-  <circle cx="47" cy="47" r="12" fill="#0d1117"/>
-  <circle cx="47" cy="47" r="9.5" fill="#2ea043"/>
-  <path d="M42.5 47.5l3.2 3.2 6-6.4" fill="none" stroke="#ffffff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="56" height="56" x="4" y="4" fill="#0d1117" rx="14"/><ellipse cx="30" cy="17" fill="none" stroke="#58a6ff" stroke-width="3.5" rx="15" ry="5.5"/><path fill="none" stroke="#58a6ff" stroke-width="3.5" d="M15 17v21c0 3 6.7 5.5 15 5.5s15-2.5 15-5.5V17"/><circle cx="47" cy="47" r="12" fill="#0d1117"/><circle cx="47" cy="47" r="9.5" fill="#2ea043"/><path fill="none" stroke="#fff" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.8" d="M42.5 47.5l3.2 3.2 6-6.4"/></svg>
