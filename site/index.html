@@ -63,6 +63,14 @@
   .nav .gh{display:inline-flex; align-items:center; gap:7px; font-size:13px; color:var(--tx2)}
   .nav .gh:hover{color:var(--tx); text-decoration:none}
   .nav .gh svg{width:16px; height:16px; fill:currentColor}
+  .nav .visits{
+    display:inline-flex; align-items:center; gap:6px; height:26px; padding:0 9px;
+    border:1px solid var(--line); border-radius:6px;
+    font-family:var(--mono); font-size:11.5px; color:var(--tx3); white-space:nowrap;
+  }
+  .nav .visits[hidden]{display:none}
+  .nav .visits svg{width:13px; height:13px; flex:none; opacity:.85}
+  .nav .visits b{font-weight:500; color:var(--tx2); font-variant-numeric:tabular-nums}
   .nav .dl{
     display:inline-flex; align-items:center; gap:7px; height:36px; padding:0 14px; border-radius:7px;
     background:var(--green2); color:#04150a; font-size:13px; font-weight:600;
@@ -204,6 +212,8 @@
     .nav{height:58px; padding:0 16px; gap:10px}
     .nav .links{display:none}
     .nav .gh{display:none}
+    .nav .visits{height:24px; padding:0 7px; gap:5px}
+    .nav .visits .lbl{display:none}
     .nav .dl{height:34px; padding:0 12px; font-size:12.5px}
     .hero{padding:34px 18px 0; text-align:left}
     .pill{font-size:9px; padding:5px 11px}
@@ -261,6 +271,7 @@
     <a href="https://github.com/M-creed/sparekeydb/blob/main/docs/ABOUT.md">Docs</a>
   </div>
   <div class="right">
+    <span class="visits" id="visits" hidden aria-label="Visits to this site" title="Visits to this site"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="2.6"/></svg><b id="visits-n">0</b><span class="lbl">visits</span></span>
     <a class="gh" href="https://github.com/M-creed/sparekeydb"><svg viewBox="0 0 24 24"><path d="M12 .5C5.7.5.5 5.7.5 12a11.5 11.5 0 0 0 7.9 10.9c.6.1.8-.2.8-.6v-2c-3.2.7-3.9-1.5-3.9-1.5-.5-1.3-1.3-1.7-1.3-1.7-1.1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.8-1.6-2.6-.3-5.3-1.3-5.3-5.8 0-1.3.5-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.3 1.2a11.4 11.4 0 0 1 6 0C17.3 4.5 18.3 4.8 18.3 4.8c.6 1.6.2 2.8.1 3.1.8.8 1.2 1.8 1.2 3.1 0 4.5-2.7 5.5-5.3 5.8.4.4.8 1.1.8 2.2v3.3c0 .4.2.7.8.6A11.5 11.5 0 0 0 23.5 12C23.5 5.7 18.3.5 12 .5z"/></svg>GitHub</a>
     <a class="dl" href="https://github.com/M-creed/sparekeydb/releases/latest">Download v0.1.7</a>
   </div>
@@ -483,6 +494,47 @@
   }
 })();
 </script>
+
+<script>
+/* Visit counter: one hit per visit. A reload in the same tab reuses the stored
+   number instead of asking the counter to increment again. Nothing renders if
+   the request fails, so a blocked or dead endpoint leaves no broken UI. */
+(function () {
+  var box = document.getElementById('visits');
+  var num = document.getElementById('visits-n');
+  if (!box || !num) return;
+
+  var BASE = 'https://abacus.jasoncameron.dev';
+  var NS = 'sparekeydb.fs.kg';
+  var KEY = 'visits';
+  var STORE = 'skdb.visits';
+
+  function show(value) {
+    var n = Number(value);
+    if (!isFinite(n) || n < 0) return;
+    num.textContent = n.toLocaleString('en-US');
+    box.hidden = false;
+  }
+
+  try {
+    /* Crawlers and headless runs must not inflate the number. */
+    var ua = navigator.userAgent || '';
+    if (navigator.webdriver || /bot|crawl|spider|slurp|headless|lighthouse|preview/i.test(ua)) return;
+
+    var kept = null;
+    try { kept = sessionStorage.getItem(STORE); } catch (e) {}
+    if (kept !== null) { show(kept); return; }
+
+    fetch(BASE + '/hit/' + NS + '/' + KEY, { cache: 'no-store', credentials: 'omit' })
+      .then(function (r) { return r.ok ? r.json() : Promise.reject(r.status); })
+      .then(function (d) {
+        if (!d || d.value === undefined) return;
+        show(d.value);
+        try { sessionStorage.setItem(STORE, String(d.value)); } catch (e) {}
+      })
+      .catch(function () { /* stays hidden */ });
+  } catch (e) { /* stays hidden */ }
+})();
+</script>
 </body>
 </html>
-
