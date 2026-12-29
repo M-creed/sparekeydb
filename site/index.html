@@ -496,9 +496,11 @@
 </script>
 
 <script>
-/* Visit counter: one hit per visit. A reload in the same tab reuses the stored
-   number instead of asking the counter to increment again. Nothing renders if
-   the request fails, so a blocked or dead endpoint leaves no broken UI. */
+/* Visit counter: one hit per visit. The first load in a tab increments the
+   counter and remembers that this tab already counted; a reload asks for the
+   current number instead, so the reader sees the latest count without adding
+   another visit. Nothing renders if the request fails, so a blocked or dead
+   endpoint leaves no broken UI. */
 (function () {
   var box = document.getElementById('visits');
   var num = document.getElementById('visits-n');
@@ -507,7 +509,8 @@
   var BASE = 'https://abacus.jasoncameron.dev';
   var NS = 'sparekeydb.fs.kg';
   var KEY = 'visits';
-  var STORE = 'skdb.visits';
+  var COUNTED = 'skdb.visits.counted';
+  var LAST = 'skdb.visits.last';
 
   function show(value) {
     var n = Number(value);
@@ -521,18 +524,25 @@
     var ua = navigator.userAgent || '';
     if (navigator.webdriver || /bot|crawl|spider|slurp|headless|lighthouse|preview/i.test(ua)) return;
 
-    var kept = null;
-    try { kept = sessionStorage.getItem(STORE); } catch (e) {}
-    if (kept !== null) { show(kept); return; }
+    var counted = false;
+    try { counted = sessionStorage.getItem(COUNTED) === '1'; } catch (e) {}
 
-    fetch(BASE + '/hit/' + NS + '/' + KEY, { cache: 'no-store', credentials: 'omit' })
+    /* A reload shows the number it saw last while the current one is fetched. */
+    if (counted) {
+      try { var kept = sessionStorage.getItem(LAST); if (kept !== null) show(kept); } catch (e) {}
+    }
+
+    fetch(BASE + (counted ? '/get/' : '/hit/') + NS + '/' + KEY, { cache: 'no-store', credentials: 'omit' })
       .then(function (r) { return r.ok ? r.json() : Promise.reject(r.status); })
       .then(function (d) {
         if (!d || d.value === undefined) return;
         show(d.value);
-        try { sessionStorage.setItem(STORE, String(d.value)); } catch (e) {}
+        try {
+          sessionStorage.setItem(LAST, String(d.value));
+          sessionStorage.setItem(COUNTED, '1');
+        } catch (e) {}
       })
-      .catch(function () { /* stays hidden */ });
+      .catch(function () { /* stays hidden, or keeps the number it already had */ });
   } catch (e) { /* stays hidden */ }
 })();
 </script>
